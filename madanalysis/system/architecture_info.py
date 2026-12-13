@@ -45,7 +45,7 @@ class ArchitectureInfo:
     * ``ma5_version``, ``ma5_date``, ``ma5dir``: MadAnalysis 5 release and folder;
     * ``platform``, ``release``, ``isMac``: operating system;
     * ``has_root``, ``has_fastjet``, ``has_fjcontrib``, ``has_heptoptagger``, ``has_zlib``,
-      ``has_delphes``, ``has_delphesMA5tune``, ``has_spey``: available packages;
+      ``has_delphes``, ``has_delphesMA5tune``: available packages;
     * ``*_priority``: whether a package location was forced by the user;
     * ``*_original_libs``/``*_original_bins``, ``*_inc_path(s)``, ``*_lib_path(s)``,
       ``*_bin_path``: locations of the packages;

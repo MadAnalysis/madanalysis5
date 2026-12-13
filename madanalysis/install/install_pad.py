@@ -25,14 +25,15 @@
 """Installation of a Public Analysis Database (PAD, PADForMA5tune or PADForSFS) (``install PAD|PADForMA5tune|PADForSFS``).
 """
 
-from __future__                          import absolute_import
+from __future__ import absolute_import
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from madanalysis.core.main import Main
+from madanalysis.system.detect_pad import validate_sfs_installation
 from madanalysis.install.install_service import InstallService
-from shell_command                       import ShellCommand
+from shell_command import ShellCommand
+if TYPE_CHECKING: from madanalysis.core.main import Main
+
 import glob, os, logging, shutil
 
 
@@ -133,7 +134,16 @@ class InstallPad:
             return False, False
         logging.getLogger('MA5').info("     => Backup done")
         from madanalysis.IOinterface.folder_writer import FolderWriter
-        return FolderWriter.RemoveDirectory(self.installdir,question)
+        result = FolderWriter.RemoveDirectory(self.installdir, question)
+        if result[0] and self.padname == "PADForSFS":
+            session = self.main.session_info
+            build_path = getattr(session, "padsfs_build_path", None)
+            if not build_path or not os.path.isdir(build_path):
+                session.has_padsfs = False
+                self.main.recasting.padsfs = False
+
+        return result
+
 
 
     def GetNcores(self) -> None:
@@ -166,8 +176,7 @@ class InstallPad:
         backup = self.main.expertmode
         self.main.expertmode = True
         expert = ExpertMode(self.main)
-        dirname="tools/"+self.padname
-        if not expert.CreateDirectory(dirname):
+        if not expert.CreateDirectory(self.installdir):
             return False
         if not expert.Copy(filename):
             # NOTE: self.main.expertmode is not restored when Copy() fails above.
@@ -536,11 +545,14 @@ class InstallPad:
             ``bool``:
             ``True`` if the expected files are present.
         """
-        for path in glob.glob(self.installdir+"/*.log"):
-            shutil.move(path, self.installdir+'/Logs')
-        setattr(self.main.session_info,
-                "has_"+self.padname.lower().replace("for","").replace("tune",""),
-                True)
+        for path in glob.glob(self.installdir+"/*.log"): shutil.move(path, self.installdir+'/Logs')
+        if self.padname == "PADForSFS":
+            error = validate_sfs_installation(os.path.join(self.installdir, "Build"))
+            if error:
+                logging.getLogger("MA5").error(error)
+                return False
+            if self.main.recasting.status == "on": self.main.recasting.padsfs = True
+        setattr(self.main.session_info, "has_"+self.padname.lower().replace("for","").replace("tune",""), True)
         return True
 
     def NeedToRestart(self) -> bool:

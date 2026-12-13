@@ -47,6 +47,7 @@ class InstallManager():
         self.main   = main
         self.logger = logging.getLogger('MA5')
         self.chrono = Chronometer()
+        self.created_package_folder = False
 
     def Execute(self, rawpackage: str) -> bool | str:
         """Install a package.
@@ -70,6 +71,7 @@ class InstallManager():
         """
 
         # Selection of the package
+        self.created_package_folder = False
         package=rawpackage.lower()
         if package=='zlib':
             from madanalysis.install.install_zlib import InstallZlib
@@ -110,12 +112,11 @@ class InstallManager():
             from madanalysis.install.install_numpy import InstallNumpy
             installer=InstallNumpy(self.main)
         elif package in ['pad', 'padforma5tune', 'padforsfs']:
-            if (package == 'padforsfs') or (self.main.archi_info.has_root and self.main.session_info.has_spey):
+            if package == 'padforsfs' or self.main.archi_info.has_root:
                 from madanalysis.install.install_pad import InstallPad
                 installer=InstallPad(self.main, rawpackage)
             else:
-                self.logger.warning('the package "' + rawpackage + '" cannot be installed without root ' +\
-                    'and spey; installation skipped')
+                self.logger.warning('The package "' + rawpackage + '" requires ROOT. Installation skipped.')
                 return True
         elif package=='simplify':
             from madanalysis.install.install_simplify import InstallSimplify
@@ -160,6 +161,7 @@ class InstallManager():
             if not installer.CreatePackageFolder():
                 self.PrintBad()
                 return False
+            self.created_package_folder = True
 
         # 3. Creating a temporary folder
         if hasattr(installer, 'CreateTmpFolder'):

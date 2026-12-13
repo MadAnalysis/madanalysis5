@@ -28,8 +28,6 @@ from __future__ import absolute_import
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from madanalysis.core.main import Main
 from madanalysis.install.install_service    import InstallService
 from madanalysis.system.user_info           import UserInfo
 from madanalysis.system.config_checker      import ConfigChecker
@@ -37,6 +35,8 @@ from madanalysis.IOinterface.library_writer import LibraryWriter
 from madanalysis.IOinterface.folder_writer  import FolderWriter
 from madanalysis.system.checkup             import CheckUp
 from shell_command import ShellCommand
+if TYPE_CHECKING: from madanalysis.core.main import Main
+
 import os
 import sys
 import logging
@@ -726,28 +726,33 @@ class InstallDelphes:
             return True
         if any([('DEACT' in x) for x in libpaths]):
             return True
-        if os.path.isdir(libpaths[0]):
-            self.logger.warning(self.package + " is installed. Deactivating it.")
+        active_path = os.path.normpath(libpaths[0])
+        if not os.path.isdir(active_path):
+            self.logger.error('Cannot deactivate %s: missing %s.', self.package, active_path)
+            return False
+        self.logger.warning('%s is installed. Deactivating it.', self.package)
 
-        # Removing the symbolic links
-        for to_remove in [x for x in originals if (os.path.exists(x) and 'ExternalSymLink' in x)]:
-            # FIXME: 'x' is not defined in this scope (NameError in Python 3); 'to_remove' was intended.
-            os.remove(x)
-
-        # Updating the architecture
-        deac_path = libpaths[0].replace(libpaths[0].split('/')[-1],"DEACT_"+libpaths[0].split('/')[-1])
-        self.main.archi_info.toLDPATH1 = [x for x in self.main.archi_info.toLDPATH1 if not self.package in x]
-        if key in list(self.main.archi_info.libraries.keys()):
-            del self.main.archi_info.libraries[key]
-
-        # If the deactivated directory already exists -> suppression
+        # Directory removal
+        parent, name = os.path.split(active_path)
+        deac_path = os.path.join(parent, 'DEACT_' + name)
         if os.path.isdir(deac_path):
-            # FIXME: FolderWriter.RemoveDirectory returns a (truthy) tuple: this failure test never triggers.
-            if not FolderWriter.RemoveDirectory(os.path.normpath(deac_path),True):
-                    return False
+            removed, _ = FolderWriter.RemoveDirectory(deac_path, question=True)
+            if not removed:
+                return False
+        try:
+            os.rename(active_path, deac_path)
+        except OSError as err:
+            self.logger.error('Cannot rename %s to %s: %s', active_path, deac_path, err)
+            return False
 
-        # cleaning delphes + the samplanalyzer interface to delphes
-        shutil.move(libpaths[0],deac_path)
+        # Links to the old detector directory may now be dangling.
+        for path in originals:
+            if 'ExternalSymLink' in path and os.path.islink(path):
+                os.remove(path)
+
+        # Updating the architecture and cleaning
+        self.main.archi_info.toLDPATH1 = [x for x in self.main.archi_info.toLDPATH1 if self.package not in x]
+        self.main.archi_info.libraries.pop(key, None)
         files = [os.path.join(self.main.archi_info.ma5dir,'tools','SampleAnalyzer','Lib','lib'+self.package+\
             '.'+ext) for ext in  ['so', 'a', 'dylib'] ]
         files = files + [os.path.join(self.main.archi_info.ma5dir,'tools','SampleAnalyzer','Interfaces',

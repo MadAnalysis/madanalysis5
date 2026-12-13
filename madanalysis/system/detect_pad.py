@@ -26,11 +26,52 @@
 
 from __future__ import absolute_import
 from __future__ import annotations
+from copy import deepcopy
 from typing import Any
+from pathlib import Path
 from shell_command import ShellCommand
+
 from madanalysis.enumeration.detect_status_type import DetectStatusType
 from madanalysis.system.config_checker import ConfigChecker
+
 import logging, os
+
+# New method to validate an SFS installation
+SFS_ANALYSIS_LIST = Path("SampleAnalyzer/User/Analyzer/analysisList.h")
+def validate_sfs_installation(build_dir: str) -> str:
+    """Return an empty string on success, or the reason the SFS installation is incomplete."""
+    build = Path(os.path.abspath(build_dir))
+    inputs = build.parent / "Input"
+    config = inputs / "recast_config.dat"
+    analyzer = (build / SFS_ANALYSIS_LIST).parent
+    required = []
+
+    try:
+        # The installed configuration lists each detector card and its analyses.
+        with config.open(encoding="utf-8") as stream:
+            for number, line in enumerate(stream, 1):
+                line = line.strip()
+                if not line or line.startswith("#"): continue
+
+                fields = [field.strip() for field in line.split("|")]
+                if len(fields) != 2 or not all(fields): return f"Invalid card/analysis mapping in {config}, line {number}"
+
+                card, analyses = fields
+                required.append(inputs / "Cards" / card)
+                for name in analyses.split():
+                    for ext in (".cpp", ".h", ".info"):
+                        required.append(analyzer / (name + ext))
+
+        if not required: return f"No card/analysis mappings in {config}"
+
+        required.append(build / SFS_ANALYSIS_LIST)
+        for path in required:
+            if not path.is_file() or path.stat().st_size == 0: return f"Missing or empty PADForSFS file: {path}"
+
+    except (OSError, UnicodeError) as err: return f"Cannot validate PADForSFS: {err}"
+
+    return ""
+
 
 
 class DetectPAD:
@@ -112,9 +153,7 @@ class DetectPAD:
             ``bool``:
             ``True`` if all dependencies are available.
         """
-        checker = ConfigChecker(
-            self.archi_info, self.user_info, self.session_info, False, False
-        )
+        checker = ConfigChecker(deepcopy(self.archi_info), self.user_info, self.session_info, False, False)
         if self.ma5tune:
             if not checker.checkDelphesMA5tune(True):
                 self.logger.debug("dependency 'DelphesMA5tune' is not installed")
@@ -149,16 +188,20 @@ class DetectPAD:
         # executed and the PAD build path overrides the PADForMA5tune one.
         if self.sfs:
             # User setting
-            if (
-                self.user_info.padsfs_build_path is None
-                or not self.archi_info.has_fastjet
-            ):
+            if (self.user_info.padsfs_build_path is None or not self.archi_info.has_fastjet):
                 return DetectStatusType.UNFOUND, msg
-
             self.logger.debug("User setting: PADForSFS build path is specified.")
 
             # Folder name
             folder = os.path.normpath(self.user_info.padsfs_build_path)
+            error = validate_sfs_installation(folder)
+            if error:
+                self.logger.debug(error)
+                return DetectStatusType.UNFOUND, error
+
+            self.build_path = folder
+            self.build_file = str(Path(folder) / SFS_ANALYSIS_LIST)
+            return DetectStatusType.FOUND, ""
 
         else:
             # User setting
@@ -176,7 +219,7 @@ class DetectPAD:
         self.logger.debug(
             "Detecting MadAnalysis5job in the path specified by the user ..."
         )
-        if not os.path.isfile(filename) and not self.sfs:
+        if not os.path.isfile(filename):
             logging.getLogger("MA5").debug("-> not found")
             msg = "MadAnalysis5job program is not found in folder: " + folder + "\n"
             msg += "Please check that " + self.name + " is properly installed."
@@ -199,11 +242,6 @@ class DetectPAD:
             and a message.
         """
         msg = ""
-        if not self.session_info.has_spey:
-            msg = (
-                "Spey is not installed. Please install it before using " + self.name + "."
-            )
-            return DetectStatusType.UNFOUND, msg
 
         if self.ma5tune:
             thefolder = "PADForMA5tune"
@@ -214,20 +252,16 @@ class DetectPAD:
         else:
             thefolder = "PAD"
 
-        filename = os.path.normpath(
-            self.archi_info.ma5dir + "/tools/" + thefolder + "/Build/MadAnalysis5job"
-        )
+        filename = os.path.normpath(self.archi_info.ma5dir + "/tools/" + thefolder + "/Build/MadAnalysis5job")
         if self.sfs:
-            filename = os.path.normpath(
-                self.archi_info.ma5dir
-                + "/tools/"
-                + thefolder
-                + "/Build/SampleAnalyzer/User/Analyzer/analysisList.h"
-            )
+            build_dir = os.path.dirname(filename)
+            error = validate_sfs_installation(build_dir)
+            if error:
+                self.logger.debug(error)
+                return DetectStatusType.UNFOUND, error
+            filename = str(Path(build_dir) / SFS_ANALYSIS_LIST)
 
-        self.logger.debug(
-            "Look for " + self.name + " in the folder here :" + filename + " ..."
-        )
+        self.logger.debug("Look for " + self.name + " in the folder here :" + filename + " ...")
         if os.path.isfile(filename):
             self.logger.debug("-> found")
             self.build_file = filename

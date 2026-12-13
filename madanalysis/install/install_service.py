@@ -462,8 +462,6 @@ class InstallService:
             log.warning("Problem with Python version decoding!")
             modeSSL = False
 
-
-
         # Keep the URL used in messages separate from the request object.
         if isinstance(url, six.moves.urllib.request.Request):
             display_url = url.get_full_url()
@@ -473,11 +471,7 @@ class InstallService:
                     request.add_header(name, value)
         else:
             display_url = url
-            request = (
-                six.moves.urllib.request.Request(url, headers=headers)
-                if headers is not None
-                else url
-            )
+            request = (six.moves.urllib.request.Request(url, headers=headers) if headers is not None else url)
 
         # Try to access.
         ok = False
