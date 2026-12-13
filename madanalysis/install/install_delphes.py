@@ -113,6 +113,13 @@ class InstallDelphes:
         if not ok:
             return False
 
+        # Fix the misspelled transverse-momentum member in Delphes 3.5.0's bundled FastJet.
+        filename = os.path.join(packagedir, 'external', 'fastjet', 'plugins', 'D0RunIICone', 'ProtoJet.hpp')
+        with open(filename, 'r') as source:
+            contents = source.read()
+        with open(filename, 'w') as source:
+            source.write(contents.replace('this->_Et', 'this->_pT'))
+
         # Patching delphesMA5tune
         if self.package == 'delphesMA5tune':
             # Copying the patch
@@ -177,6 +184,8 @@ class InstallDelphes:
         filename = self.installdir+'/doc/genMakefile.tcl'
         self.logger.debug('Updating files '+filename+ ': no CMSSW\n')
         self.SwitchOffCMSSW(filename)
+        if not self.ProtectBundledFastJet(filename):
+            return False
 
         # Updating ExRootTask
         filename = self.installdir+'/external/ExRootAnalysis/ExRootTask.cc'
@@ -363,6 +372,45 @@ class InstallDelphes:
         return True
 
 
+    def ProtectBundledFastJet(self, filename: "str") -> bool:
+        """Prevent the symbols of the FastJet copy bundled with Delphes from being interposed.
+
+        On Linux, ``-Wl,-Bsymbolic`` is added to ``DELPHES_LIBS`` in the given Makefile.
+
+        Args:
+            filename (``str``): Makefile (or Makefile generator) to modify.
+
+        Returns:
+            ``bool``:
+            ``True`` on success (and always on non-Linux systems).
+        """
+        if not sys.platform.startswith('linux'): return True
+
+        # Delphes embeds FastJet installation, while MA5 may load a different one
+        # the same process. We need to bind both functions and data symbols locally.
+        linker_flag = 'DELPHES_LIBS += -Wl,-Bsymbolic\n'
+        with open(filename, 'r') as input_file: lines = input_file.readlines()
+        if linker_flag in lines: return True
+
+        insertion_point = None
+        for index, line in enumerate(lines):
+            if line.startswith('DELPHES_LIBS ='):
+                insertion_point = index + 1
+                break
+        if insertion_point is None:
+            self.logger.error('unable to protect bundled FastJet symbols in ' + filename)
+            return False
+
+        lines.insert(insertion_point, linker_flag)
+        with open(filename, 'w') as output_file:
+           output_file.writelines(lines)
+
+        # Exit
+        return True
+
+
+
+
     def AddD0(self,filename):
         # open input file
         try:
@@ -536,26 +584,35 @@ class InstallDelphes:
             return True
         if any([('DEACT' in x) for x in libpaths]):
             return True
-        if os.path.isdir(libpaths[0]):
-            self.logger.warning(self.package + " is installed. Deactivating it.")
 
-        # Removing the symbolic links
-        for to_remove in [x for x in originals if (os.path.exists(x) and 'ExternalSymLink' in x)]:
-            os.remove(x)
+        active_path = os.path.normpath(libpaths[0])
+        if not os.path.isdir(active_path):
+            self.logger.error('Cannot deactivate %s: missing %s.', self.package, active_path)
+            return False
+        self.logger.warning('%s is installed. Deactivating it.', self.package)
+
+        parent, name = os.path.split(active_path)
+        deac_path = os.path.join(parent, 'DEACT_' + name)
+
+        # Directory removal
+        if os.path.isdir(deac_path):
+            removed, _ = FolderWriter.RemoveDirectory(deac_path, question=True)
+            if not removed:
+                return False
+        try:
+            os.rename(active_path, deac_path)
+        except OSError as err:
+            self.logger.error('Cannot rename %s to %s: %s', active_path, deac_path, err)
+            return False
+
+        # Links to the old detector directory may now be dangling.
+        for path in originals:
+            if 'ExternalSymLink' in path and os.path.islink(path):
+                os.remove(path)
 
         # Updating the architecture
-        deac_path = libpaths[0].replace(libpaths[0].split('/')[-1],"DEACT_"+libpaths[0].split('/')[-1])
-        self.main.archi_info.toLDPATH1 = [x for x in self.main.archi_info.toLDPATH1 if not self.package in x]
-        if key in list(self.main.archi_info.libraries.keys()):
-            del self.main.archi_info.libraries[key]
-
-        # If the deactivated directory already exists -> suppression
-        if os.path.isdir(deac_path):
-            if not FolderWriter.RemoveDirectory(os.path.normpath(deac_path),True):
-                    return False
-
-        # cleaning delphes + the samplanalyzer interface to delphes
-        shutil.move(libpaths[0],deac_path)
+        self.main.archi_info.toLDPATH1 = [x for x in self.main.archi_info.toLDPATH1 if self.package not in x]
+        self.main.archi_info.libraries.pop(key, None)
         files = [os.path.join(self.main.archi_info.ma5dir,'tools','SampleAnalyzer','Lib','lib'+self.package+\
             '.'+ext) for ext in  ['so', 'a', 'dylib'] ]
         files = files + [os.path.join(self.main.archi_info.ma5dir,'tools','SampleAnalyzer','Interfaces',

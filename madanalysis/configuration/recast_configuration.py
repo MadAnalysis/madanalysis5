@@ -87,26 +87,13 @@ class RecastConfiguration:
                     "r",
                 )
                 for line in dico_file:
-                    if line.strip().startswith("#"):
-                        continue
-                    self.DelphesDic[line.split("|")[0].strip()] = line.split("|")[
-                        1
-                    ].split()
+                    if line.strip().startswith("#") or "|" not in line: continue
+                    self.DelphesDic[line.split("|")[0].strip()] = line.split("|")[1].split()
                 dico_file.close()
-            if os.path.isfile(
-                os.path.join(
-                    self.ma5dir, "tools", mypad, "Input", "analysis_description.dat"
-                )
-            ):
-                dico_file = open(
-                    os.path.join(
-                        self.ma5dir, "tools", mypad, "Input", "analysis_description.dat"
-                    ),
-                    "r",
-                )
+            if os.path.isfile(os.path.join(self.ma5dir, "tools", mypad, "Input", "analysis_description.dat")):
+                dico_file = open(os.path.join(self.ma5dir, "tools", mypad, "Input", "analysis_description.dat"),"r",)
                 for line in dico_file:
-                    if line.strip().startswith("#"):
-                        continue
+                    if line.strip().startswith("#") or "|" not in line: continue
                     self.description[line.split("|")[0].strip()] = line.split("|")[1][:-1]
                 dico_file.close()
 
@@ -231,9 +218,7 @@ class RecastConfiguration:
 
         return
 
-    def user_SetParameter(
-        self, parameters, values, level, archi_info, session_info, datasets
-    ):
+    def user_SetParameter(self, parameters, values, level, archi_info, session_info, datasets):
         # Make sure that previous features are unchanged:  the 'add' keyword is properly dealt with
         if isinstance(parameters, list):
             parameter = parameters[0]
@@ -261,68 +246,28 @@ class RecastConfiguration:
                 #     self.logger.error("recasting is only available if ROOT is installed")
                 #     return
 
-                canrecast = False
-                # Delphes and the PAD?
-                if archi_info.has_root and archi_info.has_delphes:
-                    self.delphes = True
-                if archi_info.has_root and session_info.has_pad:
-                    self.pad = True
-                if (
-                    not archi_info.has_delphes
-                    or not session_info.has_pad
-                    or not archi_info.has_spey
-                ):
-                    self.logger.warning(
-                        "Delphes and/or the PAD are not installed (or deactivated): "
-                        + "the corresponding analyses will be unavailable"
-                    )
-                else:
-                    canrecast = True
+                self.delphes = archi_info.has_root and archi_info.has_delphes
+                self.pad = archi_info.has_root and session_info.has_pad
+                self.ma5tune = archi_info.has_root and archi_info.has_delphesMA5tune
+                self.padtune = archi_info.has_root and session_info.has_padma5
+                self.padsfs = session_info.has_padsfs
 
-                if not archi_info.has_spey:
-                    self.logger.warning("Recast module requires Spey package.")
-                    self.logger.warning(
-                        "Installation instructions can be found at https://spey.readthedocs.io/"
-                    )
-                    canrecast = False
+                if not (self.delphes and self.pad): self.logger.warning("Delphes/PAD analyses are unavailable.")
+                if not (self.ma5tune and self.padtune): self.logger.warning("DelphesMA5tune/PADForMA5tune analyses are unavailable.")
+                if not self.padsfs: self.logger.warning("PADForSFS analyses are unavailable.")
 
-                # DelphesMA5tune and the PADFor MA5TUne?
-                if archi_info.has_root and archi_info.has_delphesMA5tune:
-                    self.ma5tune = True
-                if archi_info.has_root and session_info.has_padma5:
-                    self.padtune = True
-                if (
-                    not archi_info.has_delphesMA5tune
-                    or not session_info.has_padma5
-                    or not archi_info.has_spey
-                ):
-                    self.logger.warning(
-                        "DelphesMA5tune and/or the PADForMA5tune are not installed "
-                        + "(or deactivated): the corresponding analyses will be unavailable"
-                    )
-                else:
-                    canrecast = True
-
-                # PADForSFS?
-                if session_info.has_padsfs:
-                    self.padsfs = True
-                if not self.padsfs:
-                    self.logger.warning(
-                        "PAD for Simplified-FastSim is not installed: "
-                        + "the corresponding analyses will be unavailable"
-                    )
-                else:
-                    canrecast = True
-
-                # can we use the recasting mode
-                if canrecast:
-                    self.status = "on"
-                else:
-                    self.logger.error(
-                        "The recasting modules (PAD/Delphes, PADForMA5tune/DelphesMa5tune, Spey) "
-                        + "are not available. The recasting mode cannot be activated"
-                    )
+                canrecast = ( (self.delphes and self.pad) or (self.ma5tune and self.padtune) or self.padsfs )
+                if not canrecast:
+                    self.status = "off"
+                    self.logger.error("Recasting requires at least one available PAD and its detector.")
                     return
+
+                if not session_info.has_spey:
+                    self.analysis_only_mode = True
+                    self.stat_only_mode = False
+                    self.stat_only_dir = None
+                    self.logger.warning("Spey is unavailable. Running in analysis-only mode. Exclusion limits will be skipped.")
+                self.status = "on"
 
             elif value == "off":
                 test = True
@@ -479,14 +424,20 @@ class RecastConfiguration:
         elif parameter == "stat_only_mode":
             if value.lower() == "false":
                 self.stat_only_mode = False
-            if os.path.isdir(os.path.join(value, "Output/SAF")):
+                self.stat_only_dir = None
+            elif not session_info.has_spey:
+                self.logger.warning("The statistics-only mode requires Spey: the analysis-only mode thus remains enabled.")
+            elif os.path.isdir(os.path.join(value, "Output/SAF")):
                 self.stat_only_dir = value
                 self.stat_only_mode = True
             else:
-                self.logger.error("{value} is not a valid directory.")
+                self.logger.error(f"{value} is not a valid job directory.")
                 return
         elif parameter == "analysis_only_mode":
             if value.lower() == "false":
+                if not session_info.has_spey:
+                    self.logger.warning("Exclusion limit calculations require Spey. The analysis-only mode remains enabled.")
+                    return
                 self.analysis_only_mode = False
             elif value.lower() == "true":
                 self.analysis_only_mode = True

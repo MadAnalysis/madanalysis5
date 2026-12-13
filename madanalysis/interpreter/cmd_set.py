@@ -23,6 +23,7 @@
 
 
 from __future__ import absolute_import
+from copy import deepcopy
 from madanalysis.system.config_checker            import ConfigChecker
 from madanalysis.system.user_info                 import UserInfo
 from madanalysis.enumeration.ma5_running_type     import MA5RunningType
@@ -105,7 +106,7 @@ class CmdSet(CmdBase.CmdBase):
         if len(objs)==2 and objs[0].lower()=='main' and objs[1].lower()=='recast':
             user_info    = UserInfo()
             user_info.ReadUserOptions(self.main.archi_info.ma5dir+'/madanalysis/input/installation_options.dat')
-            checker = ConfigChecker(self.main.archi_info, user_info, self.main.session_info, self.main.script, False)
+            checker = ConfigChecker(deepcopy(self.main.archi_info), user_info, self.main.session_info, self.main.script, False)
             bkp_delphes = self.main.archi_info.has_delphes
             bkp_ma5tune = self.main.archi_info.has_delphesMA5tune
             self.main.archi_info.has_delphes = checker.checkDelphes(True)
@@ -187,7 +188,7 @@ class CmdSet(CmdBase.CmdBase):
             else:
                 user_info    = UserInfo()
                 user_info.ReadUserOptions(self.main.archi_info.ma5dir+'/madanalysis/input/installation_options.dat')
-                checker = ConfigChecker(self.main.archi_info, user_info, self.main.session_info, self.main.script, False)
+                checker = ConfigChecker(deepcopy(self.main.archi_info), user_info, self.main.session_info, self.main.script, False)
                 bkp_delphes = self.main.archi_info.has_delphes
                 bkp_ma5tune = self.main.archi_info.has_delphesMA5tune
                 self.main.archi_info.has_delphes = checker.checkDelphes(True)
@@ -202,7 +203,7 @@ class CmdSet(CmdBase.CmdBase):
           objs[0].lower()=='main' and objs[1].lower()=='recast':
             user_info    = UserInfo()
             user_info.ReadUserOptions(self.main.archi_info.ma5dir+'/madanalysis/input/installation_options.dat')
-            checker = ConfigChecker(self.main.archi_info, user_info, self.main.session_info, self.main.script, False)
+            checker = ConfigChecker(deepcopy(self.main.archi_info), user_info, self.main.session_info, self.main.script, False)
             bkp_delphes = self.main.archi_info.has_delphes
             bkp_ma5tune = self.main.archi_info.has_delphesMA5tune
             self.main.archi_info.has_delphes = checker.checkDelphes(True)

@@ -35,10 +35,11 @@ class InstallManager():
         self.main   = main
         self.logger = logging.getLogger('MA5')
         self.chrono = Chronometer()
+        self.created_package_folder = False
 
     def Execute(self, rawpackage):
-
         # Selection of the package
+        self.created_package_folder = False
         package=rawpackage.lower()
         if package=='zlib':
             from madanalysis.install.install_zlib import InstallZlib
@@ -125,6 +126,7 @@ class InstallManager():
             if not installer.CreatePackageFolder():
                 self.PrintBad()
                 return False
+            self.created_package_folder = True
 
         # 3. Creating a temporary folder
         if hasattr(installer, 'CreateTmpFolder'):

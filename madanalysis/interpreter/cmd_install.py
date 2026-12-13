@@ -22,10 +22,14 @@
 ################################################################################
 
 
-from __future__                             import absolute_import
-from madanalysis.interpreter.cmd_base       import CmdBase
-from madanalysis.install.install_manager    import InstallManager
+from __future__  import absolute_import
+from madanalysis.interpreter.cmd_base    import CmdBase
+from madanalysis.install.install_manager import InstallManager
+from madanalysis.system.config_checker import ConfigChecker
+from madanalysis.system.user_info import UserInfo
+from copy import deepcopy
 from six.moves import input
+from uuid import uuid4
 import logging, os, sys
 
 
@@ -46,70 +50,71 @@ class CmdInstall(CmdBase):
             return True
 
         # delphes preinstallation
-        def inst_delphes(main,installer,release,pad=False):
-            ## INIT
-            if release=='delphes':
-                to_activate   = 'Delphes'
-                to_deactivate = 'DelphesMA5tune'
-            elif release == 'delphesMA5tune':
-                to_activate   = 'DelphesMA5tune'
-                to_deactivate = 'Delphes'
-
-            ## to update all the paths
-            def UpdatePaths():
-                if release=='delphes':
-                    main.archi_info.has_delphes             = True
-                    main.archi_info.delphes_priority        = True
-                elif release == 'delphesMA5tune':
-                    main.archi_info.has_delphesMA5tune      = True
-                    main.archi_info.delphesMA5tune_priority = True
-                libname = 'lib'+to_activate
-                dpath   =  os.path.join(main.archi_info.ma5dir,'tools',release)
-                main.archi_info.toLDPATH1 = [x for x in main.archi_info.toLDPATH1 if not release in x]
-                main.archi_info.toLDPATH1.append(dpath)
-
-                if os.path.isfile(os.path.join(dpath,libname+'.so')):
-                    mylib = os.path.join(dpath,libname+'.so')
-                elif os.path.isfile(os.path.join(dpath,libname+'.dylib')):
-                    mylib = os.path.join(dpath,libname+'.dylib')
-                else:
-                    return True
-
-                main.archi_info.libraries[to_activate]= mylib+":"+str(os.stat(mylib).st_mtime)
-
-                if release=='delphes':
-                    main.archi_info.delphes_lib       = mylib
-                    main.archi_info.delphes_lib_paths = [dpath]
-                    main.archi_info.delphes_inc_paths = [dpath, os.path.join(dpath,'external')]
-                elif release == 'delphesMA5tune':
-                    main.archi_info.delphesMA5tune_lib       = mylib
-                    main.archi_info.delphesMA5tune_lib_paths = [dpath]
-                    main.archi_info.delphesMA5tune_inc_paths = [dpath,os.path.join(dpath,'external')]
-
-            ## Deactivating the other delphes, if relevant
-            if not installer.Deactivate(to_deactivate):
+        def inst_delphes(main, installer, release, pad=False):
+            # Initialisation
+            other = 'delphes' if release == 'delphesMA5tune' else 'delphesMA5tune'
+            tools = os.path.join(main.archi_info.ma5dir, 'tools')
+            options = UserInfo()
+            options_file = os.path.join(main.archi_info.ma5dir, 'madanalysis', 'input', 'installation_options.dat')
+            if not options.ReadUserOptions(options_file):
+                return False
+            if getattr(options, release + '_veto'):
+                self.logger.error('%s is disabled in installation_options.dat.', release)
                 return False
 
-            ## Activating the good delphes, if relevant
-            ResuActi = installer.Activate(to_activate)
-            if release=='delphes':
-                has_release = self.main.archi_info.has_delphes
-            elif release=='delphesMA5tune':
-                has_release = self.main.archi_info.has_delphesMA5tune
+            # Deactivate() renames the library directory. Only switch MA5-managed trees.
+            other_active = getattr(main.archi_info, 'has_' + other)
+            if other_active:
+                paths = getattr(main.archi_info, other + '_lib_paths')
+                if not paths or os.path.normpath(paths[0]) != os.path.join(tools, other):
+                    self.logger.error('Cannot deactivate externally managed %s.', other)
+                    return False
 
-            if ResuActi == -1:
-                return False
-            elif ResuActi == 1 and not has_release:
-                self.logger.warning(to_activate + " is not installed: installing it...")
-                resu = installer.Execute(release)
-                if resu:
-                    UpdatePaths()
-                    if not main.CheckConfig():
+            # Look for the requested detector, including a deactivated installation.
+            # ConfigChecker records the paths it finds, so probe a copy.
+            probe = ConfigChecker(deepcopy(main.archi_info), options, main.session_info, main.script, False)
+            check = probe.checkDelphes if release == 'delphes' else probe.checkDelphesMA5tune
+
+            if not check(getpaths=True):
+                target = os.path.join(tools, release)
+                save_on_failure = True
+                try:
+                    result = installer.Execute(release)
+                    if result is True:
+                        save_on_failure = False
+                        self.logger.warning('%s installation was skipped.', release)
                         return False
-                return resu
-            elif ResuActi == 0 and has_release and not pad:
-                self.logger.warning("A previous " + release +' installation has been found. Skipping...')
-                self.logger.warning('To update ;' + release + ', please remove first the tools/' + release + 'delphes directory')
+                    if result != 'restart':
+                        self.logger.error('%s installation failed.', release)
+                        return False
+
+                    if other_active and not installer.Deactivate(other):
+                        self.logger.error('Could not deactivate %s.', other)
+                        return False
+                    save_on_failure = False
+                finally:
+                    if save_on_failure and installer.created_package_folder and os.path.isdir(target):
+                        saved = target + '.saved-' + uuid4().hex
+                        try:
+                            os.rename(target, saved)
+                        except OSError as err:
+                            self.logger.error('Could not move %s aside: %s', target, err)
+                        else:
+                            self.logger.warning('Saved %s and its logs in %s.', release, saved)
+
+                if pad:
+                    padname = 'PAD' if release == 'delphes' else 'PADForMA5tune'
+                    self.logger.info('After restarting MA5, run install %s again.', padname)
+                return 'restart'
+
+            # The requested detector already exists. Use the normal switch procedure.
+            if other_active and not installer.Deactivate(other):
+                return False
+            status = installer.Activate(release)
+            if status == -1 or not getattr(main.archi_info, 'has_' + release):
+                return False
+            if status == 0 and not pad:
+                self.logger.info('%s is already active.', release)
             return True
 
         # Calling selection method
@@ -137,11 +142,10 @@ class CmdInstall(CmdBase):
             self.logger.warning(f"Please use '{sys.executable} -m pip install -r requirements.txt' instead.")
             return True
         elif args[0]=='PADForMA5tune':
-            if inst_delphes(self.main,installer,'delphesMA5tune',True):
-                return installer.Execute('PADForMA5tune')
-            else:
-                self.logger.warning('DelphesMA5tune is not installed... please exit the program and install the pad')
-                return True
+            result = inst_delphes(self.main, installer, 'delphesMA5tune', pad=True)
+            if result is not True:
+                return result
+            return installer.Execute('PADForMA5tune')
         elif args[0]=='PAD':
             pad_install_check, padsfs_install_check = False, False
             # First check if PAD4SFS is installed
@@ -164,14 +168,15 @@ class CmdInstall(CmdBase):
                 else:
                     padsfs_install_check = installer.Execute('PADForSFS')
 
-            if inst_delphes(self.main,installer,'delphes',True):
-                pad_install_check = installer.Execute('PAD')
-            else:
-                self.logger.warning('Delphes is not installed (and will be installed). '+
-                                    'Then please exit MA5 and re-install the PAD')
-            if 'restart' in [pad_install_check, padsfs_install_check]:
+            result = inst_delphes(self.main, installer, 'delphes', pad=True)
+            if result is not True:
+                return result
+            pad_install_check = installer.Execute('PAD')
+            if pad_install_check is False:
+                return False
+            if 'restart' in (pad_install_check, padsfs_install_check):
                 return 'restart'
-            return any([pad_install_check, padsfs_install_check])
+            return pad_install_check
         elif args[0]=='PADForSFS':
             padsfs_install_check = False
             if self.main.archi_info.has_fastjet:
