@@ -86,7 +86,7 @@ class InstallPad:
             }
         elif padname=='PADForSFS':
             self.files  = {
-             "padsfs.dat"     : "https://madanalysis.irmp.ucl.ac.be/raw-attachment/wiki/SFS/padsfs3.dat",
+             "padsfs.dat"     : "https://raw.githubusercontent.com/MadAnalysis/PAD_files/main/padsfs3.dat",
              "bib_padsfs.dat" : "http://madanalysis.irmp.ucl.ac.be/raw-attachment/wiki/MA5SandBox/bib_pad3.dat",
              "json_padsfs.dat": "http://madanalysis.irmp.ucl.ac.be/raw-attachment/wiki/SFS/json_padsfs3.dat",
              "csv_padsfs.dat" : "http://madanalysis.irmp.ucl.ac.be/raw-attachment/wiki/SFS/csv_padsfs.dat"
