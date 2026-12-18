@@ -13,7 +13,7 @@
 
 set main.fastsim.package = fastjet
 set main.fastsim.algorithm = antikt
-set main.fastsim.radius = 0.6
+set main.fastsim.radius = 0.4
 set main.fastsim.bjet_id.matching_dr = 0.3
 set main.fastsim.bjet_id.exclusive = true
 set main.fastsim.exclusive_id = false
@@ -104,12 +104,22 @@ define reco_efficiency a 0.85 [abseta > 1.5 and abseta <= 2.5 and pt > 10.0]
 ### Particle Identification
 
 ## B tagging
-# based on ATL-PHYS-PUB-2015-022
-define tagger j as b 0.002+7.3e-06*pt
-define tagger c as b 0.20*tanh(0.02*pt)*(1/(1+0.0034*pt))  [abseta < 2.5]
+# based on https://arxiv.org/abs/2505.19689
+define tagger j as b 1.0/1000.0                            [abseta < 2.5]
+define tagger j as b 0                                     [abseta >=2.5]
+define tagger c as b exp(-3.15864 -0.000388280*pt)         [abseta < 2.5]
 define tagger c as b 0.0                                   [abseta >=2.5]
-define tagger b as b 0.80*tanh(0.003*pt)*(30/(1+0.086*pt)) [abseta < 2.5]
-define tagger b as b 0.0                                   [abseta >= 2.5]
+define tagger b as b exp(-0.283722 - 0.000347665*pt)       [abseta < 2.5]
+define tagger b as b 0.0                                   [abseta >=2.5]
+
+## C tagging
+# based on https://arxiv.org/abs/2505.19689
+define tagger j as c 1.0/50                                [abseta < 2.5]
+define tagger j as c 0                                     [abseta >=2.5] 
+define tagger c as c exp(-0.763 - 0.000270*pt)             [abseta < 2.5]
+define tagger c as c 0.0                                   [abseta >=2.5]
+define tagger b as c exp(-1.940 - 0.000123*pt)             [abseta < 2.5]
+define tagger b as c 0.0                                   [abseta >=2.5]
 
 ## Hadronic Taus
 
