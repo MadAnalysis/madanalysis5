@@ -54,6 +54,7 @@ class HEPMCReader : public ReaderTextBase
   MAbool firstHeavyIons_;
   MAuint64 nparts_max_;
   MAuint64 nvertices_max_;
+  MAbool hepmc3_;             // is the file in the HepMC3 format (Asciiv3)? HepMC2 (IO_GenEvent) otherwise
 
   struct HEPVertex
   {
@@ -86,6 +87,7 @@ class HEPMCReader : public ReaderTextBase
     nvertices_max_=0;
     energy_unit_ = 1.0;
     length_unit_ = 1.0;
+    hepmc3_=false;
   }
 
   /// Destructor
@@ -115,6 +117,13 @@ class HEPMCReader : public ReaderTextBase
   void   FillEventVertexLine(const std::string& line, EventFormat& myEvent);
   MAbool FillWeightNames(const std::string& line);
   MAbool FillHeavyIons(const std::string& line);
+
+  // Lines of the HepMC3 format that differ from those of HepMC2
+  MAbool FillEventHEPMC3(const std::string& line, EventFormat& myEvent, SampleFormat& mySample);
+  void   FillWeightsHEPMC3(const std::string& line, EventFormat& myEvent);
+  void   FillAttributeHEPMC3(const std::string& line, EventFormat& myEvent, SampleFormat& mySample);
+  void   FillParticleLineHEPMC3(const std::string& line, EventFormat& myEvent);
+  void   FillVertexLineHEPMC3(const std::string& line);
 
 };
 

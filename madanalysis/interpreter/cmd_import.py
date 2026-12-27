@@ -399,7 +399,7 @@ class CmdImport(CmdBase.CmdBase):
         self.logger.info("   Stores one or several data file(s) in a given dataset.")
         self.logger.info("   The supported event file formats are: ")
         self.logger.info("     - LHE (lhe or lhe.gz),")
-        self.logger.info("     - HEPMC (hepmc or hepmc.gz),")
+        self.logger.info("     - HEPMC, versions 2 and 3 (hepmc or hepmc.gz),")
         self.logger.info("     - STDHEP (hep or hep.gz),") 
         self.logger.info("     - LHCO (lhco or lhco.gz).") 
         self.logger.info("   If the dataset does not exist, it is created.")

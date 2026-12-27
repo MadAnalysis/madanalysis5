@@ -23,6 +23,7 @@
 
 
 // STL headers
+#include <cstdlib>
 #include <sstream>
 
 // SampleHeader headers
@@ -51,6 +52,7 @@ MAbool HEPMCReader::ReadHeader(SampleFormat& mySample)
     // Skipping header line until first event line
     std::string firstWord;
     std::string line;
+    hepmc3_=false;
 
     while(firstWord!="E")
     {
@@ -63,6 +65,9 @@ MAbool HEPMCReader::ReadHeader(SampleFormat& mySample)
 
         // Extracting the first word
         str >> firstWord;
+
+        // The header gives the format: HepMC3 or HepMC2 (IO_GenEvent)
+        if (firstWord=="HepMC::Asciiv3-START_EVENT_LISTING") hepmc3_=true;
     }
 
     savedline_  = line;
@@ -150,6 +155,19 @@ MAbool HEPMCReader::FinalizeEvent(SampleFormat& mySample, EventFormat& myEvent)
     // Compute max numbers of particles & vertices
     if (myEvent.mc()->particles_.size()>nparts_max_) nparts_max_=myEvent.mc()->particles_.size();
 
+    // HepMC3: a vertex can name particles that come later in the file; be sure that all of them have come
+    if (hepmc3_)
+    {
+        for (std::map<MAint32,HEPVertex>::iterator it=vertices_.begin(); it!=vertices_.end(); it++)
+        {
+            std::vector<MAuint32> in;
+            for (MAuint32 i=0;i<it->second.in_.size();i++)
+            {
+                if (it->second.in_[i]<myEvent.mc()->particles_.size()) in.push_back(it->second.in_[i]);
+            }
+            it->second.in_ = in;
+        }
+    }
 
     // Fill vertices information
     for (std::map<MAint32,HEPVertex>::iterator it=vertices_.begin(); it!=vertices_.end(); it++)
@@ -294,6 +312,9 @@ MAbool HEPMCReader::FillEvent(const std::string& line,
     std::string firstWord;
     str >> firstWord;
 
+    // HepMC3: lines that differ from those of HepMC2
+    if (hepmc3_ && FillEventHEPMC3(line, myEvent, mySample)) return true;
+
     // Event global info
     if(firstWord=="E") FillEventInformations(line, myEvent);
 
@@ -319,7 +340,8 @@ MAbool HEPMCReader::FillEvent(const std::string& line,
     else if (firstWord=="P") FillEventParticleLine(line,myEvent);
 
     // End
-    else if (firstWord=="HepMC::IO_GenEvent-END_EVENT_LISTING") return false;
+    else if (firstWord=="HepMC::IO_GenEvent-END_EVENT_LISTING" ||
+             firstWord=="HepMC::Asciiv3-END_EVENT_LISTING") return false;
 
     // Other cases
     else
@@ -565,3 +587,177 @@ void HEPMCReader::FillEventVertexLine(const std::string& line, EventFormat& myEv
     currentvertex_ = barcode;
 }
 
+
+// -----------------------------------------------------------------------------
+// FillEventHEPMC3
+// Lines of an event in the HepMC3 format (Asciiv3); returns false for those that are as in HepMC2 or unknown
+//   E <event number> <number of vertices> <number of particles> [@ <x> <y> <z> <t>]
+//   U <energy unit> <length unit>                    as in HepMC2
+//   W <weight> <weight> ...
+//   A <id> <name> <value> ...                        attribute of the event (id=0), a particle (id>0) or a vertex (id<0)
+//   P <id> <parent> <pdgid> <px> <py> <pz> <e> <m> <status>
+//                                                    parent<0: production vertex, parent>0: mother particle,
+//                                                    parent=0: no production vertex
+//   V <id> <status> [<incoming particle>,...] [@ <x> <y> <z> <t>]
+// The id of a particle is its position in the event, from 1 on.
+// -----------------------------------------------------------------------------
+MAbool HEPMCReader::FillEventHEPMC3(const std::string& line,
+                                    EventFormat& myEvent,
+                                    SampleFormat& mySample)
+{
+    if (line.size()<2 || line[1]!=' ') return false;
+
+    switch(line[0])
+    {
+        case 'E': return true; // nothing to store
+        case 'W': FillWeightsHEPMC3(line, myEvent); return true;
+        case 'A': FillAttributeHEPMC3(line, myEvent, mySample); return true;
+        case 'P': FillParticleLineHEPMC3(line, myEvent); return true;
+        case 'V': FillVertexLineHEPMC3(line); return true;
+        default:  return false;
+    }
+}
+
+// -----------------------------------------------------------------------------
+// FillWeightsHEPMC3
+// -----------------------------------------------------------------------------
+void HEPMCReader::FillWeightsHEPMC3(const std::string& line, EventFormat& myEvent)
+{
+    std::stringstream str;
+    str << line;
+
+    std::string firstc;
+    str >> firstc;                   // character 'W'
+
+    MAfloat64 value;
+    for (MAuint32 i=0; str >> value; i++)
+    {
+        if (i==0) myEvent.mc()->weight_=value;
+        myEvent.mc()->multiweights().Add(i+1,value);
+    }
+}
+
+// -----------------------------------------------------------------------------
+// FillAttributeHEPMC3
+// -----------------------------------------------------------------------------
+void HEPMCReader::FillAttributeHEPMC3(const std::string& line,
+                                      EventFormat& myEvent,
+                                      SampleFormat& mySample)
+{
+    // Only the attributes of the event are used, not those of its particles and vertices
+    if (line.compare(0,4,"A 0 ")!=0) return;
+
+    std::stringstream str;
+    str << line;
+    std::string tmp;
+    std::string name;
+    str >> tmp;                      // character 'A'
+    str >> tmp;                      // id
+    str >> name;
+
+    if      (name=="event_scale")       str >> myEvent.mc()->scale_;
+    else if (name=="alphaQCD")          str >> myEvent.mc()->alphaQCD_;
+    else if (name=="alphaQED")          str >> myEvent.mc()->alphaQED_;
+    else if (name=="signal_process_id") str >> myEvent.mc()->processId_;
+    else if (name=="GenCrossSection")
+    {
+        // same content as the line 'C' of HepMC2
+        std::string values;
+        std::getline(str, values);
+        FillCrossSection("C"+values, mySample);
+    }
+    else if (name=="GenPdfInfo")
+    {
+        str >> mySample.mc()->beamPDGID_.first;
+        str >> mySample.mc()->beamPDGID_.second;
+        str >> myEvent.mc()->x_.first;
+        str >> myEvent.mc()->x_.second;
+        str >> myEvent.mc()->PDFscale_;
+        str >> myEvent.mc()->xpdf_.first;
+        str >> myEvent.mc()->xpdf_.second;
+        str >> mySample.mc()->beamPDFID_.first;
+        str >> mySample.mc()->beamPDFID_.second;
+    }
+}
+
+// -----------------------------------------------------------------------------
+// FillParticleLineHEPMC3
+// -----------------------------------------------------------------------------
+void HEPMCReader::FillParticleLineHEPMC3(const std::string& line, EventFormat& myEvent)
+{
+    std::stringstream str;
+    str << line;
+
+    MAfloat64 tmp;    // temporary variable to fill in LorentzVector
+
+    // Get a new particle
+    MCParticleFormat * part = myEvent.mc()->GetNewParticle();
+    MAchar linecode;
+    MAfloat64 px=0.;
+    MAfloat64 py=0.;
+    MAfloat64 pz=0.;
+    MAfloat64 e=0.;
+    MAuint32  partnum;
+    MAint32   parent=0;
+
+    str >> linecode;          // letter 'P'
+    str >> partnum;           // particle number
+    str >> parent;            // production vertex or mother particle
+    str >> part->pdgid_;      // pdgid
+    str >> px;                // Lorentz-vector px
+    str >> py;                // Lorentz-vector py
+    str >> pz;                // Lorentz-vector pz
+    str >> e;                 // Lorentz-vector e
+    str >> tmp;               // Lorentz-vector mass
+    str >> part->statuscode_; // statuscode
+
+    part->momentum_.SetPxPyPzE (px * energy_unit_,
+                                py * energy_unit_,
+                                pz * energy_unit_,
+                                e  * energy_unit_);
+
+    if (parent==0) return;
+
+    // Set production vertex. The one after a single mother has no line, nor an id: that of the mother stands for it
+    HEPVertex& vertex = vertices_[parent];
+    if (parent>0 && vertex.in_.empty()) vertex.in_.push_back(parent-1);
+    vertex.out_.push_back(myEvent.mc()->particles_.size()-1);
+}
+
+// -----------------------------------------------------------------------------
+// FillVertexLineHEPMC3
+// -----------------------------------------------------------------------------
+void HEPMCReader::FillVertexLineHEPMC3(const std::string& line)
+{
+    std::stringstream str;
+    str << line;
+
+    MAchar linecode;
+    MAint32 id=0;
+
+    str >> linecode;          // character 'V'
+    str >> id;                // id, negative
+
+    HEPVertex& vertex = vertices_[id];
+    str >> vertex.id_;        // status
+
+    // Incoming particles: [1,2,...]
+    std::string word;
+    str >> word;
+    if (word.size()>2 && word[0]=='[')
+    {
+        std::stringstream list(word.substr(1,word.size()-2));
+        std::string item;
+        while (std::getline(list,item,',')) vertex.in_.push_back(atoi(item.c_str())-1);
+    }
+
+    // Position, if any: @ x y z t
+    str >> word;
+    if (word=="@")
+    {
+        str >> vertex.x_;     // x
+        str >> vertex.y_;     // y
+        str >> vertex.z_;     // z
+        str >> vertex.ctau_;  // ctau
+    }
+}
