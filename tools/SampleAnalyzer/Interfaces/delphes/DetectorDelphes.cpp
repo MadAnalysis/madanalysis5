@@ -38,7 +38,7 @@
 #include <TFile.h>
 #include <TDatabasePDG.h>
 #include <TParticlePDG.h>
-#include <TFolder.h>
+#include <TList.h>
 
 // Delphes headers
 #include "external/ExRootAnalysis/ExRootConfReader.h"
@@ -50,6 +50,18 @@
 
 
 using namespace MA5;
+
+
+// Where Delphes keeps the arrays of its modules: a list since Delphes 3.5.2, a folder of ROOT before.
+// The compiler takes the first function if the class Delphes has a method GetArrays, and the second one otherwise.
+namespace
+{
+  template<typename T> auto GetDelphesFolder(T* delphes, int) -> decltype(delphes->GetArrays())
+  { return delphes->GetArrays(); }
+
+  template<typename T> TObject* GetDelphesFolder(T*, ...)
+  { return gROOT->GetListOfBrowsables()->FindObject("Delphes"); }
+}
 
 
 MAbool DetectorDelphes::Initialize(const std::string& configFile, const std::map<std::string,std::string>& options)
@@ -155,8 +167,7 @@ MAbool DetectorDelphes::Initialize(const std::string& configFile, const std::map
 
   // Creating all Delphes modules
   modularDelphes_ = new Delphes("Delphes");
-  delphesFolder_ = dynamic_cast<TFolder*>(
-       gROOT->GetListOfBrowsables()->FindObject("Delphes"));
+  delphesFolder_ = GetDelphesFolder(modularDelphes_, 0);
   if (delphesFolder_==0)
   {
     ERROR << "Problem during initialization of Delphes" << endmsg;
@@ -233,9 +244,9 @@ void DetectorDelphes::Finalize()
   modularDelphes_->FinishTask();
   if (output_) treeWriter_->Write();
 
+  delete modularDelphes_; modularDelphes_=0;
   delete confReader_; confReader_=0;
   delete treeWriter_; treeWriter_=0;
-  delete modularDelphes_; modularDelphes_=0;
 }
 
 void DetectorDelphes::StoreEventHeader(SampleFormat& mySample, EventFormat& myEvent)

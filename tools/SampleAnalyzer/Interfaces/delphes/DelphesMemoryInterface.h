@@ -40,7 +40,7 @@
 
 
 class TObjArray;
-class TFolder;
+class TObject;
 
 namespace MA5
 {
@@ -76,14 +76,14 @@ class DelphesMemoryInterface
   ~DelphesMemoryInterface();
 
   /// Initialize with delphesFolder
-  void Initialize(TFolder* delphesFolder);
+  void Initialize(TObject* delphesFolder);
 
   /// Print -- DEBUG --
-  static void Print(TFolder* delphesFolder);
+  static void Print(TObject* delphesFolder);
 
-  void Initialize(TFolder* delphesFolder, const std::map<std::string,std::string>& table, MAbool MA5card);
+  void Initialize(TObject* delphesFolder, const std::map<std::string,std::string>& table, MAbool MA5card);
 
-  TObjArray* GetCollection(TFolder* delphesFolder, 
+  TObjArray* GetCollection(TObject* delphesFolder, 
                            const std::map<std::string,std::string>& table,
                            const std::string& name);
 

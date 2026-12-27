@@ -73,31 +73,28 @@ DelphesMemoryInterface::~DelphesMemoryInterface()
 
 
 // -----------------------------------------------------------------------------
-// Print TFolder  -- ONLY FOR DEBUG
+// Print the arrays of Delphes  -- ONLY FOR DEBUG
 // -----------------------------------------------------------------------------
-void DelphesMemoryInterface::Print(TFolder* delphesFolder)
+void DelphesMemoryInterface::Print(TObject* delphesFolder)
 {
   if (delphesFolder==0) std::cout << "Empty DelphesFolder" << std::endl;
-  TCollection* folders = delphesFolder->GetListOfFolders();
-  folders->Print();
-  TFolder* myexport = dynamic_cast<TFolder*>(delphesFolder->FindObject("Export"));
-  if (myexport==0) std::cout << "No export" << std::endl;
-  myexport->Print();
-
+  else delphesFolder->ls("*");
 }
 
 
 // -----------------------------------------------------------------------------
 // GetCollection
 // -----------------------------------------------------------------------------
-TObjArray* DelphesMemoryInterface::GetCollection(TFolder* delphesFolder, 
+TObjArray* DelphesMemoryInterface::GetCollection(TObject* delphesFolder, 
                                                  const std::map<std::string,std::string>& table,
                                                  const std::string& name)
 {
   std::map<std::string,std::string>::const_iterator it =table.find(name);
   if (it==table.end()) return 0;
 
-  std::string pathname="Export/"+it->second;
+  // Until Delphes 3.5.1, the arrays are in the subfolder "Export" of a folder
+  std::string pathname=it->second;
+  if (delphesFolder->InheritsFrom(TFolder::Class())) pathname="Export/"+pathname;
   return dynamic_cast<TObjArray*>(delphesFolder->FindObject(pathname.c_str()));
 }
 
@@ -105,7 +102,7 @@ TObjArray* DelphesMemoryInterface::GetCollection(TFolder* delphesFolder,
 // -----------------------------------------------------------------------------
 // Initialize
 // -----------------------------------------------------------------------------
-void DelphesMemoryInterface::Initialize(TFolder* delphesFolder, 
+void DelphesMemoryInterface::Initialize(TObject* delphesFolder, 
                                         const std::map<std::string,std::string>& table, 
                                         MAbool MA5card)
 {
