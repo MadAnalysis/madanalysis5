@@ -41,6 +41,17 @@
 
 using namespace MA5;
 
+// The tags of the module BoostedTagging: jets have them since Delphes 3.5.2.
+// The compiler takes the first function if the class Jet has a member BoostedTag, and the second one otherwise.
+namespace
+{
+  template<typename T> auto GetBoostedTag(const T* jet, int) -> decltype(jet->BoostedTag)
+  { return jet->BoostedTag; }
+
+  template<typename T> MAuint32 GetBoostedTag(const T*, ...)
+  { return 0; }
+}
+
 // -----------------------------------------------------------------------------
 // Initialize
 // -----------------------------------------------------------------------------
@@ -627,6 +638,11 @@ void DelphesTreeReader::FillEvent(EventFormat& myEvent, SampleFormat& mySample)
       jet->ntracks_  = 0; // To fix later
       jet->btag_     = part->BTag;
       jet->HEoverEE_ = part->EhadOverEem;
+
+      // Substructure: computed if the Delphes card asks for it (ComputeSoftDrop, ComputeNsubjettiness)
+      jet->boostedtag_   = GetBoostedTag(part,0);
+      jet->softdropmass_ = part->SoftDroppedP4[0].M();
+      if (part->Tau[0]>0.) jet->tau21_ = part->Tau[1]/part->Tau[0];
     }
   }
 

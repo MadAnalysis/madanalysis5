@@ -73,6 +73,9 @@ class RecJetFormat : public RecParticleFormat
   MAbool ctag_;        /// c-tag
   MAbool true_ctag_;   /// c-tag (before id or misid)
   MAbool true_btag_;   /// b-tag (before id or misid)
+  MAuint32  boostedtag_;    /// fat jets: tags of the module BoostedTagging of Delphes, one per bit
+  MAfloat32 softdropmass_;  /// fat jets: soft-drop mass in GeV (0 if not computed)
+  MAfloat32 tau21_;         /// fat jets: N-subjettiness ratio tau2/tau1 (999 if not computed)
   std::vector<MAint32> Constituents_;  /// indices of the MC particles
   std::vector<IsolationConeType> isolCones_; // isolation cones
 
@@ -105,6 +108,9 @@ class RecJetFormat : public RecParticleFormat
     ctag_      = false;
     true_btag_ = false;
     true_ctag_ = false;
+    boostedtag_   = 0;
+    softdropmass_ = 0.;
+    tau21_        = 999.;
     isolCones_.clear();
   }
 
@@ -123,6 +129,34 @@ class RecJetFormat : public RecParticleFormat
   /// Accessor to the true b-tag
   const MAbool& true_btag() const
   {return true_btag_;}
+
+  /// Accessor to the boosted tags (fat jets), one per bit
+  const MAuint32& boostedtag() const
+  {return boostedtag_;}
+
+  /// Accessor to one of the boosted tags (fat jets)
+  MAbool boostedtag(MAuint16 bit) const
+  {return ((boostedtag_ >> bit) & 1u) != 0;}
+
+  /// Accessor to the soft-drop mass (fat jets)
+  const MAfloat32& softdropmass() const
+  {return softdropmass_;}
+
+  /// Accessor to the N-subjettiness ratio tau2/tau1 (fat jets)
+  const MAfloat32& tau21() const
+  {return tau21_;}
+
+  /// Setting new boosted tags
+  void setBoostedtag(const MAuint32& tag)
+  {boostedtag_=tag;}
+
+  /// Setting a new soft-drop mass
+  void setSoftdropmass(const MAfloat32& mass)
+  {softdropmass_=mass;}
+
+  /// Setting a new N-subjettiness ratio
+  void setTau21(const MAfloat32& ratio)
+  {tau21_=ratio;}
 
   /// Setting a new true_btag_ value
   void setTrueBtag(const MAbool& tag)
