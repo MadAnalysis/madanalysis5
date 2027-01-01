@@ -19,6 +19,7 @@
 * Region removal was missing from the CLI (see [PR321](https://github.com/MadAnalysis/madanalysis5/pull/321))
 * Problem when histogram binning is changed abd job resubmission: see [PR322](https://github.com/MadAnalysis/madanalysis5/pull/322)
 * Bug fix with histogram statistics (su of the squared weights): see [PR322](https://github.com/MadAnalysis/madanalysis5/pull/322)
+* Fixed a bug affecting the dataset information displayed in the reports after job resubmission, in particular when changing the `weighted_events` setting.
 
 ## Contributors
 
