@@ -29,10 +29,14 @@
 // SampleAnalyzer headers
 #include "SampleAnalyzer/Process/Reader/ReaderTextBase.h"
 
+// STL headers
+#include <cstddef>
+
 
 namespace MA5
 {
 
+/// Reader for HepMC2 (IO_GenEvent) and HepMC3 (Asciiv3) ASCII files
 class HEPMCReader : public ReaderTextBase
 {
 
@@ -40,80 +44,114 @@ class HEPMCReader : public ReaderTextBase
   //                        data members
   // -------------------------------------------------------------
  protected:
-  
-  MAbool firstevent_;
-  MAbool endevent_;
-  MAbool saved_;
-  MAbool EndOfFile_;
-  MAbool warnmother_;
-  MAint32 partcode_;
-  MAint32 vertcode_;
-  MAfloat32 energy_unit_;
-  MAfloat32 length_unit_;
-  std::string savedline_;     // last saved line
-  MAbool firstHeavyIons_;
-  MAuint64 nparts_max_;
-  MAuint64 nvertices_max_;
+  /// True for a HepMC3 event listing
+  MAbool hepmc3_ = false;
 
+  /// Number of weight names given in the current HepMC3 run header
+  std::size_t nWeightNames3_ = 0;
+
+  /// Conversion factor from the HepMC2 energy unit to GeV
+  MAfloat32 energy_unit_ = 1.;
+
+  /// Length unit read from the HepMC2 sample
+  MAfloat32 length_unit_ = 1.;
+
+  /// Line saved for the next call to ReadEvent
+  std::string savedline_;
+
+  /// True until the first heavy-ion record in the file
+  MAbool firstHeavyIons_ = true;
+
+  /// Largest particle multiplicity read so far, used to reserve memory
+  MAuint64 nparts_max_ = 0;
+
+  /// Vertex information shared by the HepMC2 and HepMC3 readers
   struct HEPVertex
   {
-    MAfloat64 ctau_;
-    MAfloat64 id_;
-    MAfloat64 x_;
-    MAfloat64 y_;
-    MAfloat64 z_;
-    MAint32 barcode_;
+    /// Space-time coordinates of the vertex (x, y, z, ct)
+    MALorentzVector position_;
+
+    /// True once the HepMC3 vertex position is given or inherited
+    MAbool positionKnown_ = false;
+
+    /// Indices of the incoming particles in the MC event
     std::vector<MAuint32> in_;
+
+    /// Indices of the outgoing particles in the MC event
     std::vector<MAuint32> out_;
-    HEPVertex()
-    { ctau_=0; id_=0; x_=0; y_=0; z_=0; barcode_=0; }
   };
 
+  /// Vertices used by FinalizeEvent to build the mother and daughter lists
   std::map<MAint32,HEPVertex> vertices_;
+
+  /// Barcode of the current production vertex in a HepMC2 event
   MAint32 currentvertex_;
+
 
   // -------------------------------------------------------------
   //                       method members
   // -------------------------------------------------------------
  public:
-
-  /// Constructor without argument
-  HEPMCReader()
-  { 
-    firstevent_=false; 
-    firstHeavyIons_=true;
-    nparts_max_=0;
-    nvertices_max_=0;
-    energy_unit_ = 1.0;
-    length_unit_ = 1.0;
-  }
-
-  /// Destructor
-  virtual ~HEPMCReader()
-  { }
-  
-  /// Read the header
+  /// Initialise the sample and locate the first event
   virtual MAbool ReadHeader(SampleFormat& mySample);
-  
-  /// Finalize the header
+
+  /// Finalise the header (no additional processing for HepMC files)
   virtual MAbool FinalizeHeader(SampleFormat& mySample);
-  
-  /// Read the event
+
+  /// Initialise the MC event and select the HepMC2 or HepMC3 reader
   virtual StatusCode::Type ReadEvent(EventFormat& myEvent, SampleFormat& mySample);
-  
-  /// Finalize the event
+
+  /// Fill decay vertices and mother-daughter links, then compute event observables
   virtual MAbool FinalizeEvent(SampleFormat& mySample, EventFormat& myEvent);
-  
+
  private:
-  
+  /// Read the run information and save the next event header (E line)
+  MAbool FindEvent();
+
+  /// Read a HepMC2 event starting from the saved E line
+  StatusCode::Type ReadEvent2(EventFormat& myEvent, SampleFormat& mySample);
+
+  /// Read a HepMC3 event starting from the saved E line
+  StatusCode::Type ReadEvent3(EventFormat& myEvent, SampleFormat& mySample);
+
+
+  // -------------------------------------------------------------
+  //                       HepMC3 (Asciiv3)
+  // -------------------------------------------------------------
+  /// Check and count the weight names in the run header (W line)
+  MAbool ReadWeightNames3(std::string text);
+
+  /// Temporary HepMC3 event data used to check particle and vertex references
+  struct AsciiEvent;
+
+  // -------------------------------------------------------------
+  //                     HepMC2 (IO_GenEvent)
+  // -------------------------------------------------------------
+  /// Decode one line and return false at the end of the event listing
   MAbool FillEvent(const std::string& line, EventFormat& myEvent, SampleFormat& mySample);
+
+  /// Read the event scale, couplings, process id and weights (E line)
   void   FillEventInformations(const std::string& line, EventFormat& myEvent);
+
+  /// Read the cross section and its uncertainty (C line)
   void   FillCrossSection(const std::string& line, SampleFormat& mySample);
+
+  /// Read the units of energy and length (U line)
   void   FillUnits(const std::string& line, SampleFormat& mySample);
+
+  /// Read the PDF information for the two incoming partons (F line)
   void   FillEventPDFInfo(const std::string& line, SampleFormat& mySample, EventFormat& myEvent);
+
+  /// Link a new particle to its production and decay vertices (P line)
   void   FillEventParticleLine(const std::string& line, EventFormat& myEvent);
+
+  /// Read the vertex position and save the production vertex barcode (V line)
   void   FillEventVertexLine(const std::string& line, EventFormat& myEvent);
+
+  /// Read the list of event weight names (N line)
   MAbool FillWeightNames(const std::string& line);
+
+  /// Skip heavy-ion information and issue a warning once per file (H line)
   MAbool FillHeavyIons(const std::string& line);
 
 };

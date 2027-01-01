@@ -3,6 +3,8 @@
 ## New features since last release
 
 * Restframes framework has been impelemented for expert mode
+* MA5 reads native HepMC3 ASCII files alongside HepMC2 files.
+  Thanks to Sihyun Jeon for the initial implementation in [PR #324](https://github.com/MadAnalysis/madanalysis5/pull/324).
 
 ## Improvements
 
@@ -24,3 +26,4 @@ This release contains contributions from (in alphabetical order):
 
 * Jack Y. Araz
 * Benjamin Fuks
+* Sihyun Jeon
