@@ -602,7 +602,9 @@ class JobReader():
                 descriptionTag.newline()
 
             # Looking from histogram statistics
-            elif statisticsTag.activated and len(words)==2:
+            # For multiweight histograms, keeping only the nominal weight
+            elif statisticsTag.activated and len(words)>=2 and len(words)%2==0:
+                words = words[:2]
                 if statisticsTag.Nlines==0:
                     results = self.ExtractStatisticsInt(words,numline,filename)
                     if histoTag.activated:
@@ -712,12 +714,13 @@ class JobReader():
                 dataTag.newline()
 
             # Looking from histogram data [ histoFreq ]
-            elif dataTag.activated and len(words)==3 and histoFreqTag.activated:
-                results = self.ExtractDataFreq(words,numline,filename)
+            # For multiweight histograms, keeping only the label and the nominal weight
+            elif dataTag.activated and histoFreqTag.activated and len(words)>=3 and len(words)%2==1:
+                results = self.ExtractDataFreq(words[:3],numline,filename)
                 labels.append(results[0])
                 data_positive.append(results[1])
                 data_negative.append(results[2])
-                dataTag.newline()    
+                dataTag.newline()
 
         # Information found ?
         if beginTag.Nactivated==0 or beginTag.activated:

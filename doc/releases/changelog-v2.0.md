@@ -76,6 +76,10 @@
   after job resubmission, in particular when changing the `weighted_events`
   setting.
 
+* Fixed a bug affecting the reading of histogram statistics and of the
+  `NPID` and `NAPID` distributions for samples containing multiple event
+  weights. This could prevent the successful generation of the reports.
+
 
 ## Contributors
 
