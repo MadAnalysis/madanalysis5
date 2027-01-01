@@ -358,6 +358,9 @@ class JobReader():
             logging.getLogger('MA5').error("File called '"+filename+"' is not found")
             return
 
+        # Resetting the sample information from previous submissions
+        dataset.measured_detail = []
+
         # Initializing tags
         beginTag       = SafBlockStatus()
         endTag         = SafBlockStatus()
