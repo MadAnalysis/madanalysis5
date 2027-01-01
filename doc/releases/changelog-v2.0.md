@@ -1,4 +1,4 @@
-# Release 2.0.0-dev (development release)
+# Release 2.0-dev (development release)
 
 ## New features since last release
 
@@ -34,6 +34,9 @@
 
 * Command to fix random seed has been added.
   [(#86)](https://github.com/MadAnalysis/madanalysis5/pull/86)
+
+* MA5 now reads native HepMC3 files alongside HepMC2 files.
+  Thanks to Sihyun Jeon for the initial implementation in [PR #324](https://github.com/MadAnalysis/madanalysis5/pull/324).
 
 ## Improvements
 
@@ -74,4 +77,5 @@
 This release contains contributions from (in alphabetical order):
 
 [Jack Y. Araz](https://github.com/jackaraz),
-[Benjamin Fuks](https://github.com/BFuks)
+[Benjamin Fuks](https://github.com/BFuks),
+[Sihyun Jeon](https://github.com/sihyunjeon)
