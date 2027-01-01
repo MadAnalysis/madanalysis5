@@ -22,6 +22,9 @@
 * Fixed a bug affecting the dataset information displayed in the reports after job resubmission, in particular when changing the `weighted_events` setting.
 * Fixed a bug affecting the treatment of histogram bins and overflows in the reports when using the `logX` option.
 * Fixed a spurious warning issued by the `plot` command when attaching a histogram to a subset of equivalent regions.
+* Fixed a bug affecting the calculation of event yields and cut efficiencies in the reports for samples containing negative event weights.
+* Corrected the calculation of the corresponding statistical uncertainties, taking into account the sums of squared event weights and the correlations between the numbers of events before and after each cut.
+
 
 ## Contributors
 

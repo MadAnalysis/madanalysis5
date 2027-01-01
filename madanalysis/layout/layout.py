@@ -126,10 +126,13 @@ class Layout:
 
     @staticmethod
     def DisplayXsecCut(xsection,xerror):
-        # xsection and xerror are null
-        if xsection==0. and xerror==0.:
-            return "0.0 +/- 0.0"
-            
+        # Identifying undefined ratios and preserving errors on zero yields
+        if isnan(xsection) or isnan(xerror): return "N/A"
+        if xsection<0.: return '-' + Layout.DisplayXsecCut(-xsection,xerror)
+        if xsection==0.:
+            if xerror==0.: return "0.0 +/- 0.0"
+            return "0.0 +/- " + Layout.Round_to_Ndigits(xerror,3)
+
         # xsection is not null but xerror is
         # keep the 3 significative digit
         elif xerror==0:
