@@ -84,6 +84,19 @@
   `NPID` and `NAPID` distributions for samples containing multiple event
   weights. This could prevent the successful generation of the reports.
 
+* Fixed a bug affecting the reading of cutflow counters for samples
+  containing multiple event weights. The reports now correctly use
+  the nominal event weight.
+
+* Fixed a bug affecting the calculation of event yields and cut
+  efficiencies in the reports for samples containing negative event
+  weights.
+
+* Corrected the calculation of the corresponding statistical
+  uncertainties, taking into account the sums of squared event weights
+  and the correlations between the numbers of events before and after
+  each cut.
+
 
 ## Contributors
 

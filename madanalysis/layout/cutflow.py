@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from madanalysis.core.main import Main
+from madanalysis.enumeration.normalize_type   import NormalizeType
 from madanalysis.layout.cutflow_for_dataset   import CutFlowForDataset
 from madanalysis.layout.measure               import Measure
 from madanalysis.layout.fom_calculation       import FomCalculation
@@ -103,8 +104,9 @@ class CutFlow:
     def CalculateSummary(self,summary: CutFlowForDataset,background: bool = True) -> None:
         """Sum the cut-flows of the signal or background datasets.
 
-        Numbers of events are summed and their uncertainties added in quadrature; the
-        efficiencies are recomputed with binomial uncertainties.
+        Event yields are summed and their uncertainties are added in quadrature.
+        For signed weights, propagate the uncertainty of each sample's own
+        normalisation when combining the efficiencies.
 
         Args:
             summary (``CutFlowForDataset``): cut-flow to fill.
@@ -149,6 +151,15 @@ class CutFlow:
                     summary.Nselected[reg][icut].error = sqrt(summary.Nselected[reg][icut].error)
                     summary.Nrejected[reg][icut].error = sqrt(summary.Nrejected[reg][icut].error)
 
+        # Computing the efficiencies for samples with negative weights
+        datasets = [item for item in self.detail if item.dataset.background==background]
+        if any(item.Ntotal_negweight.mean<0. for item in datasets):
+            for reg in range(len(myregs)):
+                for icut in range(len(summary.Nselected[reg])):
+                    summary.eff[reg][icut]     = self.SummaryEfficiency(summary,datasets,reg,icut,False)
+                    summary.effcumu[reg][icut] = self.SummaryEfficiency(summary,datasets,reg,icut,True)
+            return
+
         # Compute efficiencies
         for reg in range(len(myregs)):
             for i in range(0,len(summary.eff[reg])):
@@ -163,3 +174,49 @@ class CutFlow:
                     if summary.Nselected[reg][i-1].mean!=0:
                         summary.eff[reg][i].mean=float(summary.Nselected[reg][i].mean)/float(summary.Nselected[reg][i-1].mean)
                         summary.eff[reg][i].error=Measure.binomialError(summary.Nselected[reg][i].mean,summary.Nselected[reg][i-1].mean)
+
+
+    def SummaryEfficiency(self,summary: CutFlowForDataset,datasets: list[CutFlowForDataset], reg: int,icut: int,cumulative: bool) -> Measure:
+        """Compute a local or cumulative efficiency for independent datasets.
+
+        The initial sum of weights of each sample also enters its luminosity
+        normalisation. Cross sections are treated as independent inputs.
+        """
+        # Computing the efficiency of the combined sample
+        efficiency = Measure()
+        initial = cumulative or icut==0
+        total = summary.Ntotal.mean if initial else summary.Nselected[reg][icut-1].mean
+        if total==0.:
+            efficiency.mean = efficiency.error = float('nan')
+            return efficiency
+        eff = summary.Nselected[reg][icut].mean / total
+
+        # Propagating the fluctuations of each independent sample
+        variance = 0.
+        for item in datasets:
+            ntot  = item.Ntotal_posweight.mean + item.Ntotal_negweight.mean
+            ntot2 = item.Ntotal_sumw2.mean
+            before2 = ntot2 if initial else item.Nselected_sumw2[reg][icut-1].mean
+            after2  = item.Nselected_sumw2[reg][icut].mean
+
+            # Accounting for the common denominator of the normalised yields
+            factor = 1.
+            shift  = 0.
+            if self.main.normalize!=NormalizeType.NONE:
+                if ntot==0.:
+                    if ntot2==0. and item.Ntotal.mean==0. and item.Ntotal.error==0.: continue
+                    efficiency.mean = efficiency.error = float('nan')
+                    return efficiency
+                before = ntot
+                if not initial: before = item.Nselected_posweight[reg][icut-1].mean + item.Nselected_negweight[reg][icut-1].mean
+                after = item.Nselected_posweight[reg][icut].mean + item.Nselected_negweight[reg][icut].mean
+                factor = item.Ntotal.mean / ntot
+                shift  = (after-eff*before) / ntot
+                variance += (shift*item.Ntotal.error)**2
+
+            # Events passing this cut, failing it, or rejected by earlier cuts
+            variance += factor**2 * ((1.-eff-shift)**2 * after2 + (eff+shift)**2 * max(0.,before2-after2) + shift**2 * max(0.,ntot2-before2))
+
+        efficiency.mean  = eff
+        efficiency.error = sqrt(variance) / abs(total)
+        return efficiency

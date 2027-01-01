@@ -806,8 +806,11 @@ class JobReader():
                         cutflow_for_region.append(copy.copy(cutinfo))
                         cutinfo.Reset()
 
-                elif initialTag.activated and len(words)==2:
-                    results = self.ExtractCutLine(words,numline,myfile)
+                # Skipping the initial counter name
+                elif initialTag.activated and '"' in line: continue
+                # For multiweight counters, keeping only the nominal weight
+                elif initialTag.activated and len(words)>=2 and len(words)%2==0:
+                    results = self.ExtractCutLine(words[:2],numline,myfile)
                     if initialTag.Nlines==0:
                         cut.initial.nentries_pos = results[0]
                         cut.initial.nentries_neg = results[1]
@@ -829,8 +832,8 @@ class JobReader():
                         logging.getLogger('MA5').warning('Extra line is found: '+line)
                     cutTag.newline()
 
-                elif cutTag.activated and len(words)==2:
-                    results = self.ExtractCutLine(words,numline,myfile)
+                elif cutTag.activated and len(words)>=2 and len(words)%2==0:
+                    results = self.ExtractCutLine(words[:2],numline,myfile)
                     if cutTag.Nlines==1:
                         cutinfo.nentries_pos = results[0]
                         cutinfo.nentries_neg = results[1]

@@ -43,10 +43,9 @@ from six.moves import range
 class CutFlowForDataset:
     """Cut-flow of one dataset, per signal region.
 
-    The per-region lists are indexed as ``[region][cut]``; only event cuts appear in the
-    cut-flow. Quantities with the ``_posweight``/``_negweight`` suffixes are computed
-    separately for events with positive and negative weights; the combined quantities
-    are their difference.
+    The per-region lists are indexed as ``[region][cut]`` and contain only event cuts.
+    The SAF counters keep the sign of negative weights. The combined yields
+    are the sums of the positive and negative contributions.
 
     Attributes:
         cuts (``list[list[CutInfo]]``): raw counters read from the SAF files (filled by
@@ -172,8 +171,9 @@ class CutFlowForDataset:
         """Compute the numbers of selected/rejected events, the efficiencies and their
         uncertainties.
 
-        Negative numbers and numbers larger than at the previous step are set to zero (with
-        a warning). Uncertainties are binomial. With the ``lumi``/``lumi_weight``
+        For samples with negative event weights, yields can be negative or
+        increase after a cut. Their uncertainties use the sums of squared weights.
+        Other samples use binomial uncertainties. With the ``lumi``/``lumi_weight``
         normalisation, the numbers are scaled to ``xsection * lumi`` (times the dataset
         weight) and the cross-section uncertainty is added in quadrature. The user
         cross section (if set) overrides the measured one.
@@ -194,12 +194,26 @@ class CutFlowForDataset:
                     self.Nrejected_negweight[reg][icut].mean = self.Nselected_negweight[reg][icut-1].mean \
                                                                - self.Nselected_negweight[reg][icut].mean
 
-        # Combining negative & positive weight events for computing Nselected, Nrejected and Ntotal
-        self.Ntotal.mean = self.Ntotal_posweight.mean - self.Ntotal_negweight.mean
+        # Combining the positive and negative contributions with their signs
+        self.Ntotal.mean = self.Ntotal_posweight.mean + self.Ntotal_negweight.mean
+        self.Ntotal_sumw2.mean = self.Ntotal_sumw2_posweight.mean + self.Ntotal_sumw2_negweight.mean
         for reg in range(len(myregs)):
             for icut in range(0,len(self.Nselected[reg])):
-                self.Nselected[reg][icut].mean = self.Nselected_posweight[reg][icut].mean - self.Nselected_negweight[reg][icut].mean
-                self.Nrejected[reg][icut].mean = self.Nrejected_posweight[reg][icut].mean - self.Nrejected_negweight[reg][icut].mean
+                self.Nselected[reg][icut].mean = self.Nselected_posweight[reg][icut].mean + self.Nselected_negweight[reg][icut].mean
+                self.Nrejected[reg][icut].mean = self.Nrejected_posweight[reg][icut].mean + self.Nrejected_negweight[reg][icut].mean
+                self.Nselected_sumw2[reg][icut].mean = self.Nselected_sumw2_posweight[reg][icut].mean + self.Nselected_sumw2_negweight[reg][icut].mean
+
+        # Getting xsection
+        xsection = self.dataset.measured_global.xsection
+        xerror  = self.dataset.measured_global.xerror
+        if self.dataset.xsection!=0.:
+            xsection=self.dataset.xsection
+            xerror=0
+
+        # Treating samples with negative event weights separately
+        if self.Ntotal_negweight.mean<0.:
+            self.CalculateSigned(xsection,xerror)
+            return
 
         # Checking that all numbers are positive : Nselected and Ntotal
         for reg in range(len(myregs)):
@@ -259,13 +273,6 @@ class CutFlowForDataset:
                     self.effcumu[reg][icut].mean = float(self.Nselected[reg][icut].mean) / \
                                                     float(self.Ntotal.mean)
                 self.effcumu[reg][icut].error = Measure.binomialError(self.Nselected[reg][icut].mean,self.Ntotal.mean)
-
-        # Getting xsection
-        xsection = self.dataset.measured_global.xsection
-        xerror  = self.dataset.measured_global.xerror
-        if self.dataset.xsection!=0.:
-            xsection=self.dataset.xsection
-            xerror=0
 
         # Saving ntotal
         ntot = 0.+self.Ntotal.mean
@@ -356,3 +363,69 @@ class CutFlowForDataset:
                 else:
                     self.eff[reg][icut].error = Measure.binomialError(self.Nselected[reg][icut].mean,self.Nselected[reg][icut-1].mean)
                 self.effcumu[reg][icut].error = Measure.binomialError(self.Nselected[reg][icut].mean,self.Ntotal.mean)
+
+
+    @staticmethod
+    def WeightedEfficiency(selected: float, total: float, selected2: float, total2: float) -> Measure:
+        """Compute a weighted efficiency from the sums of weights and squared weights.
+
+        The selected events form a subset of the events entering the cut.
+        The selected and rejected contributions are statistically independent.
+        """
+        efficiency = Measure()
+        if total==0.:
+            efficiency.mean = efficiency.error = float('nan')
+            return efficiency
+
+        # Propagating the errors on the selected and rejected events
+        efficiency.mean = float(selected)/total
+        rejected2 = max(0.,total2-selected2)
+        efficiency.error = sqrt((1.-efficiency.mean)**2 * selected2 + efficiency.mean**2 * rejected2) / abs(total)
+        return efficiency
+
+
+    def CalculateSigned(self,xsection: float,xerror: float) -> None:
+        """Compute yields and efficiencies for a sample with negative event weights.
+
+        Use the sums of squared weights for unnormalised yields. For luminosity
+        normalisation, propagate the uncertainties on the acceptance and the
+        cross section separately.
+        """
+        # Normalising the total number of events
+        ntot  = self.Ntotal.mean
+        ntot2 = self.Ntotal_sumw2.mean
+        if self.main.normalize==NormalizeType.NONE: self.Ntotal.error = sqrt(ntot2)
+        else:
+            factor = self.main.lumi * 1000.
+            if self.main.normalize==NormalizeType.LUMI_WEIGHT: factor *= self.dataset.weight
+            self.Ntotal.mean  = xsection * factor
+            self.Ntotal.error = abs(xerror * factor)
+
+        # Computing the efficiencies before normalisation
+        for reg in range(len(self.Nselected)):
+            previous  = ntot
+            previous2 = ntot2
+            for icut in range(len(self.Nselected[reg])):
+                selected  = self.Nselected[reg][icut]
+                rejected  = self.Nrejected[reg][icut]
+                selected2 = self.Nselected_sumw2[reg][icut].mean
+                rejected2 = max(0.,previous2-selected2)
+                self.Nrejected_sumw2[reg][icut].mean = rejected2
+
+                if previous==0. or ntot==0.:
+                    self.warnings[reg][icut].append('The sum of weights is zero. Undefined ratios are shown as N/A.')
+                self.eff[reg][icut]     = self.WeightedEfficiency(selected.mean,previous,selected2,previous2)
+                self.effcumu[reg][icut] = self.WeightedEfficiency(selected.mean,ntot,selected2,ntot2)
+                previous  = selected.mean
+                previous2 = selected2
+
+                # Normalising the selected and rejected event yields
+                if self.main.normalize==NormalizeType.NONE:
+                    selected.error = sqrt(selected2)
+                    rejected.error = sqrt(rejected2)
+                else:
+                    accepted = self.effcumu[reg][icut]
+                    removed  = self.WeightedEfficiency(rejected.mean,ntot,rejected2,ntot2)
+                    for events,eff in ((selected,accepted),(rejected,removed)):
+                        events.mean  = self.Ntotal.mean * eff.mean
+                        events.error = sqrt((self.Ntotal.mean * eff.error)**2 + (self.Ntotal.error * eff.mean)**2)
