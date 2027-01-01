@@ -549,6 +549,7 @@ class JobReader():
             # Looking from histogram data [ histo and histoLogX ]
             elif dataTag.activated and len(words)==2 and (histoTag.activated or histoLogXTag.activated):
                 results = self.ExtractStatisticsFloat(words,numline,filename)
+                nbins = histoinfo.nbins if histoTag.activated else histologxinfo.nbins
                 if dataTag.Nlines==0:
                     if histoTag.activated:
                         histoinfo.positive.underflow=results[0]
@@ -556,14 +557,14 @@ class JobReader():
                     elif histoLogXTag.activated:
                         histologxinfo.positive.underflow=results[0]
                         histologxinfo.negative.underflow=results[1]
-                elif dataTag.Nlines==(histoinfo.nbins+1):
+                elif dataTag.Nlines==(nbins+1):
                     if histoTag.activated:
                         histoinfo.positive.overflow=results[0]
                         histoinfo.negative.overflow=results[1]
                     elif histoLogXTag.activated:
                         histologxinfo.positive.overflow=results[0]
                         histologxinfo.negative.overflow=results[1]
-                elif dataTag.Nlines>=1 and dataTag.Nlines<=histoinfo.nbins:
+                elif dataTag.Nlines>=1 and dataTag.Nlines<=nbins:
                     if histoTag.activated or histoLogXTag.activated:
                         data_positive.append(results[0])
                         data_negative.append(results[1])

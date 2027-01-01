@@ -20,6 +20,8 @@
 * Problem when histogram binning is changed abd job resubmission: see [PR322](https://github.com/MadAnalysis/madanalysis5/pull/322)
 * Bug fix with histogram statistics (su of the squared weights): see [PR322](https://github.com/MadAnalysis/madanalysis5/pull/322)
 * Fixed a bug affecting the dataset information displayed in the reports after job resubmission, in particular when changing the `weighted_events` setting.
+* Fixed a bug affecting the treatment of histogram bins and overflows in the reports when using the `logX` option.
+* Fixed a spurious warning issued by the `plot` command when attaching a histogram to a subset of equivalent regions.
 
 ## Contributors
 
