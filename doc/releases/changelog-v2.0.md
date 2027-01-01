@@ -72,6 +72,11 @@
 * Delphes crash fixed due to miscommunication between libraries see issue [#204](https://github.com/MadAnalysis/madanalysis5/issues/204).
   ([#208](https://github.com/MadAnalysis/madanalysis5/pull/208))
 
+* Fixed a bug affecting the dataset information displayed in the reports
+  after job resubmission, in particular when changing the `weighted_events`
+  setting.
+
+
 ## Contributors
 
 This release contains contributions from (in alphabetical order):
