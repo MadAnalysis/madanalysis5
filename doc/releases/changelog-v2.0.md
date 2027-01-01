@@ -38,6 +38,7 @@
 * MA5 now reads native HepMC3 files alongside HepMC2 files.
   Thanks to Sihyun Jeon for the initial implementation in [PR #324](https://github.com/MadAnalysis/madanalysis5/pull/324).
 
+
 ## Improvements
 
 * The SFS libraries are now included in the file `analysisList.h`, instead of in
@@ -53,6 +54,9 @@
 
 * Accessors of the `MABoost` class has been extended.
   [(#13)](https://github.com/MadAnalysis/madanalysis5/pull/13)
+
+* Migrating all example event samples to [GitHub](https://github.com/MadAnalysis/samples) and updating the `install samples` command accordingly.
+
 
 ## Bug fixes
 

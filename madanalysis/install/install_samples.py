@@ -57,20 +57,18 @@ class InstallSamples:
         """
         self.main       = main
         self.installdir = os.path.normpath(self.main.archi_info.ma5dir+'/samples')
-        self.files = {
-            "ttbar_fh.lhe.gz"    : "http://madanalysis.irmp.ucl.ac.be/raw-attachment/wiki/samples/ttbar_fh.lhe.gz", \
-            "ttbar_sl_1.lhe.gz"  : "https://github.com/MadAnalysis/samples/raw/refs/heads/main/ttbar_sl_1.lhe.gz", \
-            "ttbar_sl_2.lhe.gz"  : "http://madanalysis.irmp.ucl.ac.be/raw-attachment/wiki/samples/ttbar_sl_2.lhe.gz", \
-            "ttbar_sl_1.lhe"     : "http://madanalysis.irmp.ucl.ac.be/raw-attachment/wiki/samples/ttbar_sl_1.lhe", \
-            "ttbar_sl_2.lhe"     : "http://madanalysis.irmp.ucl.ac.be/raw-attachment/wiki/samples/ttbar_sl_2.lhe", \
-            "zz.lhe.gz"          : "http://madanalysis.irmp.ucl.ac.be/raw-attachment/wiki/samples/zz.lhe.gz", \
-            "mg5_ttbar2l.lhco"   : "http://madanalysis.irmp.ucl.ac.be/raw-attachment/wiki/samples/mg5_ttbar2l.lhco", \
-            "mg5_zll.lhco"       : "http://madanalysis.irmp.ucl.ac.be/raw-attachment/wiki/samples/mg5_zll.lhco", \
-            "wplus_prod.hepmc.gz": "http://madanalysis.irmp.ucl.ac.be/raw-attachment/wiki/samples/wplus_prod.hepmc.gz", \
-            "MinBias.pileup"     : "http://madanalysis.irmp.ucl.ac.be/raw-attachment/wiki/samples/MinBias.pileup", \
-            "lljj.lhe.gz"        : "https://github.com/MadAnalysis/samples/raw/refs/heads/main/lljj.lhe.gz", \
-            "ttbar_nlo.lhe.gz"   : "https://github.com/MadAnalysis/samples/raw/refs/heads/main/ttbar_nlo.lhe.gz"
-        }
+
+        # LHE, LHCO and pile-up samples
+        samples = ['ttbar_fh.lhe.gz', 'ttbar_sl_1.lhe.gz', 'ttbar_sl_2.lhe.gz', 'ttbar_sl_1.lhe', 'ttbar_sl_2.lhe', 'zz.lhe.gz',
+                   'lljj.lhe.gz', 'ttbar_nlo.lhe.gz', 'mg5_ttbar2l.lhco', 'mg5_zll.lhco', 'MinBias.pileup']
+        # HepMC2 and HepMC3 samples
+        for sample in ('ttbar_mixed', 'ttbar_sl', 'ttbar_nlo', 'ttbar_nlo_single', 'lljj', 'pp2aa', 'yyi', 'oneevent_weights',
+                       'weights', 'weights_single', 'displaced'):
+            samples.append(sample+'_v2.hepmc.gz')
+            samples.append(sample+'_v3.hepmc.gz')
+        # Keeping the original name of the W+ sample in the HepMC2 format
+        samples.extend(['wplus_prod.hepmc.gz', 'wplus_prod_v3.hepmc.gz'])
+        self.files = {name: 'https://raw.githubusercontent.com/MadAnalysis/samples/main/'+name for name in samples}
 
 
     def Detect(self) -> bool:
@@ -122,12 +120,9 @@ class InstallSamples:
         # Checking connection with MA5 web site
         if not InstallService.check_ma5site():
             return False
-        # Launching wget
+        # Downloading the samples
         logname = os.path.normpath(self.installdir+'/wget.log')
-        if not InstallService.wget(self.files,logname,self.installdir):
-            return False
-        # Ok
-        return True
+        return InstallService.wget(self.files,logname,self.installdir)
 
 
     def Check(self) -> bool:
