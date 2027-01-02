@@ -24,7 +24,8 @@
 * Fixed a spurious warning issued by the `plot` command when attaching a histogram to a subset of equivalent regions.
 * Fixed a bug affecting the calculation of event yields and cut efficiencies in the reports for samples containing negative event weights.
 * Corrected the calculation of the corresponding statistical uncertainties, taking into account the sums of squared event weights and the correlations between the numbers of events before and after each cut.
-
+* Fixed a bug preventing the generation of reports when the figure of merit is undefined, in particular for samples containing negative event weights. Undefined results are now displayed as `N/A`.
+* Corrected the calculation of the statistical uncertainties associated with several figures of merit.
 
 ## Contributors
 
