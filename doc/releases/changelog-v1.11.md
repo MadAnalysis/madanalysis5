@@ -26,6 +26,7 @@
 * Corrected the calculation of the corresponding statistical uncertainties, taking into account the sums of squared event weights and the correlations between the numbers of events before and after each cut.
 * Fixed a bug preventing the generation of reports when the figure of merit is undefined, in particular for samples containing negative event weights. Undefined results are now displayed as `N/A`.
 * Corrected the calculation of the statistical uncertainties associated with several figures of merit.
+* Fixed a bug affecting the ordering and labelling of object definitions and event selections in the cutflow summary tables of the reports.
 
 ## Contributors
 
