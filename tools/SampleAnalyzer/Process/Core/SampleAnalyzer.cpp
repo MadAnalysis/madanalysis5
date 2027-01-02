@@ -1039,11 +1039,14 @@ void SampleAnalyzer::FillSummary(SampleFormat &summary,
 		summary.mc()->xsection_error_ = 0;
 	}
 
-	/// ! this assumes all the weight identifiers are the same through out the sample set
-	// NOTE: assumes that the last sample has Monte Carlo information (null pointer otherwise) and that
-	// the list of samples is not empty.
-	for (auto &name_map : samples.back().mc()->WeightNames())
-		summary.mc()->SetWeightName(name_map.first, name_map.second);
+    // Copy the weight names from the last sample with MC information
+    for (auto sample=samples.rbegin(); sample!=samples.rend(); sample++)
+    {
+        if (sample->mc() == 0) continue;
+        for (const auto &name_map : sample->mc()->WeightNames())
+            summary.mc()->SetWeightName(name_map.first, name_map.second);
+        break;
+    }
 }
 
 /// Updating the progress bar

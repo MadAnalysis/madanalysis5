@@ -82,6 +82,9 @@
   containing multiple event weights. The reports now correctly use
   the nominal event weight.
 
+* Fixed a crash occurring when processing LHCO files due to the
+  absence of Monte Carlo information when retrieving event weight names.
+
 
 ## Contributors
 
@@ -89,4 +92,3 @@ This release contains contributions from (in alphabetical order):
 
 [Jack Y. Araz](https://github.com/jackaraz),
 [Benjamin Fuks](https://github.com/BFuks),
-[Sihyun Jeon](https://github.com/sihyunjeon)
