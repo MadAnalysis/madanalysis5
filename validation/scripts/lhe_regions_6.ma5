@@ -1,0 +1,12 @@
+import samples/ttbar_sl_1.lhe.gz as sig
+import samples/ttbar_sl_1.lhe.gz as bkg
+set sig.type = signal
+set bkg.type = background
+set sig.xsection = 0.001
+set bkg.xsection = 100000
+set main.normalize = lumi
+set main.lumi = 1.0
+set main.fom.formula = 6
+plot N(b) 8 0 8
+select N(b) >= 0
+submit

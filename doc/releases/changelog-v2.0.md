@@ -1,6 +1,6 @@
 # Release 2.0-dev (development release)
 
-## New features since last release
+## New features since the v1.11 release
 
 * A module allowing for jet substructure studies has been implemented in
   MadAnalysis 5. [(#13)](https://github.com/MadAnalysis/madanalysis5/pull/13)
@@ -29,14 +29,12 @@
 
 * Multi-level object tagging has been enabled through the SFS framework.
   ([#97](https://github.com/MadAnalysis/madanalysis5/pull/97))
-  * Option to activate charm-jet tagging has been introduced.
+  * Charm-jet tagging can be switched on or off with
+    `main.fastsim.cjet_id.status`.
   * Option to use jet-based hadronic tau matching has been introduced.
 
-* Command to fix random seed has been added.
-  [(#86)](https://github.com/MadAnalysis/madanalysis5/pull/86)
-
-* MA5 now reads native HepMC3 files alongside HepMC2 files.
-  Thanks to Sihyun Jeon for the initial implementation in [PR #324](https://github.com/MadAnalysis/madanalysis5/pull/324).
+* The HepMC2 and HepMC3 readers now retain all event weights in their
+  original order, together with their names when available.
 
 
 ## Improvements
@@ -76,10 +74,6 @@
 * Delphes crash fixed due to miscommunication between libraries see issue [#204](https://github.com/MadAnalysis/madanalysis5/issues/204).
   ([#208](https://github.com/MadAnalysis/madanalysis5/pull/208))
 
-* Fixed a bug affecting the dataset information displayed in the reports
-  after job resubmission, in particular when changing the `weighted_events`
-  setting.
-
 * Fixed a bug affecting the reading of histogram statistics and of the
   `NPID` and `NAPID` distributions for samples containing multiple event
   weights. This could prevent the successful generation of the reports.
@@ -87,22 +81,6 @@
 * Fixed a bug affecting the reading of cutflow counters for samples
   containing multiple event weights. The reports now correctly use
   the nominal event weight.
-
-* Fixed a bug affecting the calculation of event yields and cut
-  efficiencies in the reports for samples containing negative event
-  weights.
-
-* Corrected the calculation of the corresponding statistical
-  uncertainties, taking into account the sums of squared event weights
-  and the correlations between the numbers of events before and after
-  each cut.
-
-* Fixed a bug preventing the generation of reports when the figure
-  of merit is undefined, in particular for samples containing negative
-  event weights. Undefined results are now displayed as `N/A`.
-
-* Corrected the calculation of the statistical uncertainties associated
-  with several figures of merit.
 
 
 ## Contributors

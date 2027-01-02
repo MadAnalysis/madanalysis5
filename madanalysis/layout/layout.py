@@ -31,12 +31,13 @@ Matplotlib, then writes and compiles the reports.
 
 from __future__ import absolute_import
 from __future__ import annotations
-from typing import TYPE_CHECKING, Any, Union
+from typing import TYPE_CHECKING, Union
 
 if TYPE_CHECKING:
     from madanalysis.core.main import Main
     from madanalysis.dataset.dataset import Dataset
     from madanalysis.interpreter.history import History
+    from madanalysis.selection.cut import Cut
 from madanalysis.enumeration.sb_ratio_type             import SBratioType
 from madanalysis.enumeration.color_type                import ColorType
 from madanalysis.enumeration.cut_type                  import CutType
@@ -567,13 +568,13 @@ class Layout:
         text.Reset()
 
     # Writing Final Table
-    def WriteFinalTable(self,report: HTMLReportWriter | LATEXReportWriter,cutinfo: list[list[Any]]) -> bool | None:
+    def WriteFinalTable(self,report: HTMLReportWriter | LATEXReportWriter,cutinfo: list[Cut]) -> bool | None:
         """Write the summary cut-flow table (signal, background and figure of merit) of each
         region.
 
         Args:
             report (``HTMLReportWriter | LATEXReportWriter``): report being written.
-            cutinfo (``list[list[Any]]``): ``[description, regions, cut_type]`` of every cut.
+            cutinfo (``list[Cut]``): event cuts and object definitions in selection order.
 
         Returns:
             ``bool | None``:
@@ -611,9 +612,8 @@ class Layout:
             myregs = ["myregion"]
             noreg = True
         for reg in myregs:
-            # Getting the cutflow names
-            reg_cflow  = [ x[0] for x in cutinfo if reg in x[1]]
-            type_cflow = [ x[2] for x in cutinfo if reg in x[1]]
+            # Getting the cuts associated with the region
+            reg_cflow = [cut for cut in cutinfo if noreg or reg in cut.regions]
             # Printing the table
             report.CreateTable([3.25,3.25,3.25,3.00],text)
             if not noreg:
@@ -677,7 +677,8 @@ class Layout:
             else:
                 text.Add("        ")
             report.WriteText(text)
-            # Loop
+
+            # Getting the cutflow associated with the region
             id_flow=0
             for myflow in self.cutflow.detail[0].cuts:
                 if len(myflow)==0:
@@ -689,64 +690,49 @@ class Layout:
                 if reg in myflow[0].cutregion:
                     break
                 id_flow+=1
-            if id_flow == len(self.cutflow.detail[0].cuts):
-                report.EndLine()
-                report.EndTable()
+            ncuts=0
+            if id_flow<len(self.cutflow.detail[0].cuts):
+                ncuts = len(self.cutflow.detail[0].Nselected[id_flow])
+            if ncuts!=sum(1 for cut in reg_cflow if len(cut.part)==0):
+                self.logger.error('Inconsistent number of event cuts for region '+reg)
+                return False
+
+            # Looping over the cuts in the order of the selection
+            ind=0
+            for cut in reg_cflow:
+                report.NewLine()
                 text.Reset()
-                continue
-            report.NewLine()
-            text.Reset()
-            iregf=0
-            for ind in range(0,len(self.cutflow.detail[0].Nselected[id_flow])):
-                if not self.cutflow.detail[0].cuts[id_flow][ind].cutname\
-                   [(self.cutflow.detail[0].cuts[id_flow][ind].cutname.find('_')+1):-1] in reg_cflow[iregf]:
+                label = 'SEL: ' if cut.cut_type==CutType.SELECT else 'REJ: '
+                condition = cut.conditions.GetStringDisplay()
+
+                # Object definitions do not have an event counter
+                if len(cut.part)!=0:
                     report.NewCell(ColorType.CYAN)
-                    text.Reset()
-                    if 'select' in reg_cflow[iregf]:
-                        text.Add('SEL: '+ reg_cflow[iregf].strip()[14:][:45])
-                    else:
-                        text.Add('REJ: '+ reg_cflow[iregf].strip()[14:][:45])
+                    condition = '( ' + cut.part.GetStringDisplay() + ' ) ' + condition
+                    text.Add(label + condition[:45])
                     report.WriteText(text)
-                    report.NewCell(ColorType.CYAN)
-                    text.Reset()
-                    text.Add("   -   ")
-                    report.WriteText(text)
-                    report.NewCell(ColorType.CYAN)
-                    text.Reset()
-                    text.Add("   -   ")
-                    report.WriteText(text)
-                    report.NewCell(ColorType.CYAN)
-                    text.Reset()
-                    text.Add("   -   ")
-                    report.WriteText(text)
-                    report.NewLine()
-                    text.Reset()
-                    iregf+=1
-                iregf+=1
+                    for i in range(3):
+                        report.NewCell(ColorType.CYAN)
+                        text.Reset()
+                        text.Add("   -   ")
+                        report.WriteText(text)
+                    continue
+
+                # Event cuts
                 report.NewCell()
-                text.Reset()
-                if type_cflow[iregf-1]==CutType.SELECT:
-                    text.Add('SEL: ' + self.cutflow.detail[0].cuts[id_flow][ind].cutname[3:-1][:45])
-                else:
-                    text.Add('REJ: ' + self.cutflow.detail[0].cuts[id_flow][ind].cutname[3:-1][:45])
+                text.Add(label + condition[:45])
                 report.WriteText(text)
                 report.NewCell()
                 text.Reset()
                 if self.cutflow.isSignal:
-                    text.Add("        " + \
-                             Layout.DisplayXsecCut(\
-                                 self.cutflow.signal.Nselected[id_flow][ind].mean,\
-                                 self.cutflow.signal.Nselected[id_flow][ind].error) )
+                    text.Add("        " + Layout.DisplayXsecCut(self.cutflow.signal.Nselected[id_flow][ind].mean, self.cutflow.signal.Nselected[id_flow][ind].error))
                 else:
                     text.Add("        ")
                 report.WriteText(text)
                 report.NewCell()
                 text.Reset()
                 if self.cutflow.isBackground:
-                    text.Add("        " + \
-                             Layout.DisplayXsecCut(\
-                                self.cutflow.background.Nselected[id_flow][ind].mean,\
-                                self.cutflow.background.Nselected[id_flow][ind].error) )
+                    text.Add("        " + Layout.DisplayXsecCut(self.cutflow.background.Nselected[id_flow][ind].mean, self.cutflow.background.Nselected[id_flow][ind].error))
                 else:
                     text.Add("        ")
                 report.WriteText(text)
@@ -762,37 +748,10 @@ class Layout:
                 else:
                     text.Add("        ")
                 report.WriteText(text)
-                if ind == (len(self.cutflow.detail[0].Nselected[id_flow])-1) and iregf==len(reg_cflow):
-                    report.EndLine()
-                else:
-                    report.NewLine()
-                text.Reset()
-            for cand in range(iregf,len(reg_cflow)):
-                report.NewCell(ColorType.CYAN)
-                text.Reset()
-                if 'select' in reg_cflow[cand]:
-                    text.Add('SEL: '+ reg_cflow[cand].strip()[14:][:45])
-                else:
-                    text.Add('REJ: '+ reg_cflow[cand].strip()[14:][:45])
-                report.WriteText(text)
-                report.NewCell(ColorType.CYAN)
-                text.Reset()
-                text.Add("   -   ")
-                report.WriteText(text)
-                report.NewCell(ColorType.CYAN)
-                text.Reset()
-                text.Add("   -   ")
-                report.WriteText(text)
-                report.NewCell(ColorType.CYAN)
-                text.Reset()
-                text.Add("   -   ")
-                report.WriteText(text)
-                if cand == len(reg_cflow)-1:
-                    report.EndLine()
-                else:
-                    report.NewLine()
-                text.Reset()
+                ind+=1
+            report.EndLine()
             report.EndTable()
+            text.Reset()
 
     # Writing Efficiency Table
     def WriteEfficiencyTable(self,index: int,icut: int,report: HTMLReportWriter | LATEXReportWriter) -> bool | None:
@@ -1373,12 +1332,7 @@ class Layout:
                 cutstring = self.main.selection[ind].GetStringDisplay().lstrip()
                 if ', regions' in cutstring:
                     cutstring=cutstring[:cutstring.find(', regions')]
-                cutregions =[]
-                for reg in self.main.selection[ind].regions:
-                    cutregions.append(reg)
-                if cutregions == []:
-                    cutregions = ['myregion']
-                cutinfo.append([cutstring, cutregions, self.main.selection[ind].cut_type])
+                cutinfo.append(self.main.selection[ind])
                 if len(self.main.selection[ind].part)==0:
                     report.WriteSubSubTitle("Cut "+str(icut+1))
                     text.Reset()
@@ -1434,7 +1388,9 @@ class Layout:
         if self.main.selection.Ncuts!=0:
             report.WriteSubTitle('Summary')
             report.WriteSubSubTitle('Cut-flow charts')
-            self.WriteFinalTable(report,cutinfo)
+            if self.WriteFinalTable(report,cutinfo) is False:
+                report.Close()
+                return False
 
         # Foot
         report.WriteFoot()
