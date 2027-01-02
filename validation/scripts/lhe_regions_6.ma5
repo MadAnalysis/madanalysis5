@@ -1,12 +1,23 @@
+#TITLE Numerical stability of the figure of merit for small signal-to-background ratios
+#MODE PARTON
+
+# Using the same event sample for the signal and the background
 import samples/ttbar_sl_1.lhe.gz as sig
 import samples/ttbar_sl_1.lhe.gz as bkg
 set sig.type = signal
 set bkg.type = background
+
+# Setting the cross sections to obtain S = 1 and B = 10^8 at 1 fb^-1
 set sig.xsection = 0.001
 set bkg.xsection = 100000
 set main.normalize = lumi
 set main.lumi = 1.0
+
+# Testing formula 6 in a regime where numerical cancellations are important
 set main.fom.formula = 6
+
+# Keeping all events so that the figure of merit should be approximately
+# 10^-4 both before and after the cut
 plot N(b) 8 0 8
 select N(b) >= 0
 submit
