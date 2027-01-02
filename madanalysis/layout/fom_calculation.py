@@ -65,8 +65,8 @@ class FomCalculation:
 
         Returns:
             ``Measure``:
-            The value (``-1`` for a division by zero or an invalid sqrt/log) and its
-            uncertainty.
+            The figure of merit and its uncertainty. If the formula is undefined,
+            both are set to NaN and the report displays ``N/A``.
         """
 
         # Initialization
@@ -77,57 +77,29 @@ class FomCalculation:
         B=float(b)
         ES=float(es)
         EB=float(eb)
-        
+
         # Mean value
         try:
-            if self.formula==1:
-                value.mean = S/B
-            elif self.formula==2:
-                value.mean = S/sqrt(B)
-            elif self.formula==3:
-                value.mean = S/(S+B)
-            elif self.formula==4:
-                value.mean = S/sqrt(S+B)
-            elif self.formula==5:
-                value.mean = S/sqrt(S+B+(self.x*B)**2)
-            elif self.formula==6:
-                value.mean = sqrt(2)*sqrt((S+B)*log(1+S/B)-S)
-        except ZeroDivisionError:  # division by 0
-            value.mean=-1
-        except ValueError: # negative sqrt or log
-            value.mean=-1
+            if   self.formula==1: value.mean = S/B
+            elif self.formula==2: value.mean = S/sqrt(B)
+            elif self.formula==3: value.mean = S/(S+B)
+            elif self.formula==4: value.mean = S/sqrt(S+B)
+            elif self.formula==5: value.mean = S/sqrt(S+B+(self.x*B)**2)
+            elif self.formula==6: value.mean = sqrt(2)*sqrt((S+B)*log(1+S/B)-S)
+        except (ZeroDivisionError,ValueError):
+            value.mean = value.error = float('nan')
+            return value
 
         # Error value
         try:
-            if self.formula==1:
-                value.error = 1./(B**2)*\
-                              sqrt(B**2*ES**2+S**2*EB**2)
-            # FIXME: the error formulas of cases 2 and 3 are swapped (this one is the error of S/(S+B)).
-            elif self.formula==2:
-                value.error = 1./(S+B)**2*\
-                              sqrt(B**2*ES**2+S**2*EB**2)
-            # FIXME: this is the error of S/sqrt(B) (see above).
-            elif self.formula==3:
-                value.error = 1./(2*pow(B,3./2.))*\
-                              sqrt((2*B)**2*ES**2+S**2*EB**2)
-            elif self.formula==4:
-                value.error = 1./(2*pow(S+B,3./2.))*\
-                              sqrt((S+2*B)**2*ES**2+S**2*EB**2)
-            # FIXME: the error assumes S/sqrt(S+B+x*B**2) while the mean uses (x*B)**2.
-            elif self.formula==5:
-                value.error = 1./(2*pow(S+B+self.x*B**2,3./2.))*\
-                             sqrt((S+2*B+2*self.x*B**2)**2*ES**2+S**2*(2*self.x*B+1)**2*EB**2)
-            # FIXME: the prefactor should be 1/Z, not 1/(sqrt(2) Z): the error is underestimated by sqrt(2).
-            elif self.formula==6:
-                value.error = sqrt(2)/(2.*value.mean)*\
-                              sqrt( ES**2 * (log(1+S/B))**2 +\
-                                    EB**2 * (log(1+S/B)-S/B)**2 )
-
-        # FIXME: the exceptions below reset value.mean instead of value.error.
-        except ZeroDivisionError: # division by 0
-            value.mean=-1
-        except ValueError: # negative sqrt or log
-            value.mean=-1
+            if   self.formula==1: value.error = 1./(B**2)*sqrt(B**2*ES**2+S**2*EB**2)
+            elif self.formula==2: value.error = 1./(2*pow(B,3./2.))*sqrt((2*B)**2*ES**2+S**2*EB**2)
+            elif self.formula==3: value.error = 1./(S+B)**2*sqrt(B**2*ES**2+S**2*EB**2)
+            elif self.formula==4: value.error = 1./(2*pow(S+B,3./2.))*sqrt((S+2*B)**2*ES**2+S**2*EB**2)
+            elif self.formula==5: value.error = 1./(2*pow(S+B+(self.x*B)**2,3./2.))*sqrt((S+2*B+2*(self.x*B)**2)**2*ES**2+S**2*(2*self.x**2*B+1)**2*EB**2)
+            elif self.formula==6: value.error = 1./value.mean*sqrt(ES**2*(log(1+S/B))**2 +EB**2*(log(1+S/B)-S/B)**2)
+        except (ZeroDivisionError,ValueError):
+            value.error = float('nan')
 
         return value
 

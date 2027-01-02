@@ -97,6 +97,13 @@
   and the correlations between the numbers of events before and after
   each cut.
 
+* Fixed a bug preventing the generation of reports when the figure
+  of merit is undefined, in particular for samples containing negative
+  event weights. Undefined results are now displayed as `N/A`.
+
+* Corrected the calculation of the statistical uncertainties associated
+  with several figures of merit.
+
 
 ## Contributors
 
