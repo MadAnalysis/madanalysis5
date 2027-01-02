@@ -25,7 +25,7 @@
 from __future__ import absolute_import
 from madanalysis.layout.measure               import Measure
 from math import sqrt
-from math import log
+from math import log1p
 
 class FomCalculation:
 
@@ -51,7 +51,12 @@ class FomCalculation:
             elif self.formula==3: value.mean = S/(S+B)
             elif self.formula==4: value.mean = S/sqrt(S+B)
             elif self.formula==5: value.mean = S/sqrt(S+B+(self.x*B)**2)
-            elif self.formula==6: value.mean = sqrt(2)*sqrt((S+B)*log(1+S/B)-S)
+            elif self.formula==6:
+                ratio = S/B
+                logSB = log1p(ratio)
+                delta = logSB-ratio
+                if abs(ratio)<1.e-4: delta = ratio**2*(-1./2.+ratio*(1./3.+ratio*(-1./4.+ratio/5.)))
+                value.mean = sqrt(2.*B*(ratio*logSB+delta))
         except (ZeroDivisionError,ValueError):
             value.mean = value.error = float('nan')
             return value
@@ -63,7 +68,7 @@ class FomCalculation:
             elif self.formula==3: value.error = 1./(S+B)**2*sqrt(B**2*ES**2+S**2*EB**2)
             elif self.formula==4: value.error = 1./(2*pow(S+B,3./2.))*sqrt((S+2*B)**2*ES**2+S**2*EB**2)
             elif self.formula==5: value.error = 1./(2*pow(S+B+(self.x*B)**2,3./2.))*sqrt((S+2*B+2*(self.x*B)**2)**2*ES**2+S**2*(2*self.x**2*B+1)**2*EB**2)
-            elif self.formula==6: value.error = 1./value.mean*sqrt(ES**2*(log(1+S/B))**2+EB**2*(log(1+S/B)-S/B)**2)
+            elif self.formula==6: value.error = 1./value.mean*sqrt(ES**2*logSB**2+EB**2*delta**2)
         except (ZeroDivisionError,ValueError):
             value.error = float('nan')
 
